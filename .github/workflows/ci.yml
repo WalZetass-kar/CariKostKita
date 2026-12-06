@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests + cross-repo guards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout FastAPI repo
+        uses: actions/checkout@v4
+
+      # Guard test membaca berkas dari tiga repo saudara. Ketiganya publik,
+      # jadi clone biasa cukup dan tidak butuh token tambahan.
+      - name: Checkout sibling repos
+        run: |
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita-Landing.git "Landing Page"
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita-Admin.git "Admin-Gue"
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita.git "CariKostKita mobile app"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run test suite
+        run: python -m pytest -q
+
+  release-verify:
+    name: Verify published release
+    needs: tests
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout FastAPI repo
+        uses: actions/checkout@v4
+
+      - name: Checkout sibling repos
+        run: |
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita-Landing.git "Landing Page"
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita-Admin.git "Admin-Gue"
+          git clone --depth 1 https://github.com/WalZetass-kar/CariKostKita.git "CariKostKita mobile app"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Wait for production deployment, then run release gate
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Release gate attempt $attempt"
+            if python scripts/verify_release.py; then
+              exit 0
+            fi
+            echo "Production may still be deploying; retrying in 20s..."
+            sleep 20
+          done
+          exit 1

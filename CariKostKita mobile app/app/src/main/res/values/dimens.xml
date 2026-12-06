@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing scale (Multiples of 4 and 8) -->
+    <dimen name="spacing_xxs">2dp</dimen>
+    <dimen name="spacing_xs">4dp</dimen>
+    <dimen name="spacing_s">8dp</dimen>
+    <dimen name="spacing_m">12dp</dimen>
+    <dimen name="spacing_l">16dp</dimen>
+    <dimen name="spacing_xl">24dp</dimen>
+    <dimen name="spacing_xxl">32dp</dimen>
+
+    <!-- Component dimensions (Standardized 16dp Card System) -->
+    <dimen name="card_corner_radius">16dp</dimen>
+    <dimen name="card_elevation">0.5dp</dimen>
+    <dimen name="button_corner_radius">14dp</dimen>
+    <dimen name="chip_corner_radius">99dp</dimen>
+    <dimen name="thumb_corner_radius">14dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="bottom_nav_height">68dp</dimen>
+    <dimen name="kost_card_image_height">180dp</dimen>
+    <dimen name="detail_slider_height">260dp</dimen>
+
+    <!-- Token kartu & tombol: satu ukuran untuk semua layar agar kartu selalu seragam -->
+    <dimen name="ck_card_radius">16dp</dimen>
+    <dimen name="ck_card_padding">16dp</dimen>
+    <dimen name="ck_card_gap">12dp</dimen>
+    <dimen name="ck_screen_gutter">16dp</dimen>
+    <dimen name="ck_button_height">52dp</dimen>
+    <dimen name="ck_icon_bubble">40dp</dimen>
+    <dimen name="ck_setting_row_min">60dp</dimen>
+</resources>

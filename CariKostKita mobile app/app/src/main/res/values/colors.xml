@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Palette: CariKostKita MAROON & CREAM Visual Identity -->
+    <color name="primary">#6D0808</color>
+    <color name="primary_dark">#620808</color>
+    <color name="primary_soft">#F4EFE0</color>
+    <color name="primary_light">#8C1818</color>
+    <color name="primary_pill_start">#6D0808</color>
+    <color name="primary_pill_end">#620808</color>
+    <color name="soft_blue">#F4EFE0</color>
+    <color name="soft_red">#FDE8EA</color>
+    <color name="badge_info_bg">#F4EFE0</color>
+    <color name="badge_info_border">#D8D2BC</color>
+    <color name="badge_info_text">#6D0808</color>
+    <color name="on_primary">#EEEAD7</color>
+    <color name="white">#FFFFFF</color>
+
+    <!-- Maroon Header Gradients -->
+    <color name="header_primary_start">#8E1A14</color>
+    <color name="header_primary_mid">#6D0808</color>
+    <color name="header_primary_end">#4B0606</color>
+    <color name="header_pastel_start">#6D0808</color>
+    <color name="header_pastel_mid">#680808</color>
+    <color name="header_pastel_end">#620808</color>
+
+    <!-- Semantic & Action Colors -->
+    <color name="whatsapp_green">#16803C</color>
+    <color name="action_whatsapp">#16803C</color>
+    <color name="whatsapp_green_dark">#0E5031</color>
+    <color name="whatsapp_green_soft">#E3F4EA</color>
+    <color name="maps_blue">#6D0808</color>
+
+    <!-- Backgrounds & Surfaces (Warm Cream #EEEAD7, Pure White Cards) -->
+    <color name="background">#EEEAD7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#FAF8F0</color>
+    <color name="border">#D8D2BC</color>
+    <color name="border_subtle">#D8D2BC</color>
+    <color name="divider">#E2DCC9</color>
+    <color name="ripple_soft">#EAE4D0</color>
+
+    <!-- Typography (High Contrast Slate & Warm Dark Tone) -->
+    <color name="text_primary">#1C1917</color>
+    <color name="text_secondary">#57534E</color>
+    <color name="text_muted">#6B645E</color>
+    <color name="text_white">#FFFFFF</color>
+
+    <!-- Category Badges (WCAG AAA Contrast) -->
+    <color name="badge_putra">#6D0808</color>
+    <color name="badge_putra_soft">#F4EFE0</color>
+    <color name="badge_putri">#831843</color>
+    <color name="badge_putri_soft">#FCE7F3</color>
+    <color name="badge_campur">#7C2D12</color>
+    <color name="badge_campur_soft">#FFEDD5</color>
+
+    <!-- Category Filter Chips (Active: Maroon #6D0808, Text #EEEAD7) -->
+    <color name="chip_active_bg">#6D0808</color>
+    <color name="chip_active_text">#EEEAD7</color>
+
+    <!-- Photo Placeholder Treatment (Warm Tinted #F4EFE0 / #6D0808) -->
+    <color name="placeholder_bg">#F4EFE0</color>
+    <color name="placeholder_icon">#6D0808</color>
+    <color name="placeholder_text">#620808</color>
+
+    <!-- Status Badges -->
+    <color name="status_tersedia">#16803C</color>
+    <color name="status_tersedia_soft">#E3F4EA</color>
+    <color name="status_penuh">#EF4444</color>
+    <color name="status_penuh_soft">#FEE2E2</color>
+    <color name="status_tidak_aktif">#78716C</color>
+    <color name="status_tidak_aktif_soft">#FAF8F0</color>
+    <color name="status_ditolak">#EF4444</color>
+    <color name="status_ditolak_soft">#FEE2E2</color>
+    <color name="status_pending">#D97706</color>
+    <color name="status_pending_soft">#FEF3C7</color>
+    <color name="status_verified">#6D0808</color>
+    <color name="status_verified_soft">#F4EFE0</color>
+
+    <!-- Role Chip Netral -->
+    <color name="role_neutral_bg">#F4EFE0</color>
+    <color name="role_neutral_text">#6D0808</color>
+
+    <!-- Favorite Heart -->
+    <color name="favorite_active">#6D0808</color>
+    <color name="favorite_inactive">#A8A29E</color>
+
+    <!-- Logout & Danger Actions (Semantic Red / Rose) -->
+    <color name="logout_red">#DC2626</color>
+    <color name="logout_red_soft">#FEE2E2</color>
+    <color name="logout_red_border">#FECACA</color>
+    <color name="danger">#DC2626</color>
+    <color name="danger_dark">#991B1B</color>
+    <color name="danger_soft">#FEE2E2</color>
+    <color name="danger_border">#FECACA</color>
+
+    <!-- Chat & Banner Colors -->
+    <color name="chat_incoming_bg">#FAF8F0</color>
+    <color name="chat_outgoing_bg">#6D0808</color>
+
+    <!-- Skeleton Loading Colors (Soft Warm Tone) -->
+    <color name="skeleton_base">#E6E0CC</color>
+    <color name="skeleton_highlight">#F4EFE0</color>
+
+    <!-- Aksen emas hangat: dipakai hemat untuk sorotan (ornamen header, badge terverifikasi) -->
+    <color name="accent_gold">#E0B15A</color>
+    <color name="accent_gold_soft">#33E0B15A</color>
+    <color name="header_ornament">#26EEEAD7</color>
+    <color name="header_skyline">#2BEEEAD7</color>
+    <color name="header_skyline_window">#40E0B15A</color>
+</resources>

@@ -1,0 +1,1 @@
+"""CariKostKita application modules."""

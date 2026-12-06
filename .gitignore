@@ -1,0 +1,59 @@
+# Python & Test Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+logs/
+
+# Secrets & Local Credentials (NEVER COMMIT)
+.env
+.env.*
+.env*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Node / Next.js Build Artifacts
+node_modules/
+**/.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Android Gradle / Build Artifacts & Binaries
+CariKostKita mobile app/.gradle/
+CariKostKita mobile app/build/
+CariKostKita mobile app/app/build/
+CariKostKita mobile app/.agents/
+*.apk
+*.aab
+*.iml
+
+# Uploaded & Runtime Assets
+Admin-Gue/public/uploads/*
+!Admin-Gue/public/uploads/.gitkeep
+Admin-Gue/public/releases/*
+!Admin-Gue/public/releases/.gitkeep
+
+# Local Media / Presentation Archives (kept locally, excluded from GitHub)
+commercial-out/
+LAPORAN_UTS_2026/
+*.docx
+*.pptx
+Presentasi_Interaktif_CariKostKita.html
+
+# Editors & Tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.vercel
+.freebuff/
+.gemini/
+.taste-skill/
