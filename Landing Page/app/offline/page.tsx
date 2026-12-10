@@ -1,15 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { WifiOff, RefreshCw, Home } from 'lucide-react';
+import { RefreshCw, Home } from 'lucide-react';
+import { LottieIllustration } from '@/components/ui/LottieIllustration';
 
 export default function OfflinePage() {
   return (
     <main className="min-h-screen bg-[#FCFAF5] text-[#261B19] flex items-center justify-center p-6">
       <div className="max-w-md w-full rounded-2xl border border-[#E8E0D5] bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDF2F2] text-[#790F13]">
-          <WifiOff className="h-7 w-7" />
-        </div>
+        <LottieIllustration name="offline" size={108} className="mb-2" />
         <h1 className="text-xl font-extrabold text-[#261B19]">Koneksi Internet Terputus</h1>
         <p className="mt-2 text-sm text-[#5C4E4B] leading-relaxed">
           Anda sedang berada di mode offline. Periksa sambungan internet Anda untuk melihat katalog kost terbaru, percakapan, atau status pemesanan.

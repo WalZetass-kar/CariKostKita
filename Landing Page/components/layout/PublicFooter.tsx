@@ -83,7 +83,10 @@ export function PublicFooter({
         </div>
 
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-[#E8E0D5]/80">
-          <p>&copy; {new Date().getFullYear()} CariKostKita. Seluruh hak cipta dilindungi.</p>
+          <p>
+            &copy; {new Date().getFullYear()} CariKostKita. Seluruh hak cipta dilindungi.{' '}
+            <span className="text-[#E8C589] font-semibold">· Developed by GhostZetass</span>
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <span>{address} · carikostkita.my.id · Rilis {versionName}</span>
             {githubUrl && (

@@ -12,6 +12,7 @@ const ALLOWED_TOP_PREFIXES = ['api/v1/', 'settings', 'health', 'ready', 'latest-
 
 const PRIVATE_PREFIXES = [
   'api/v1/me',
+  'api/v1/assistant',
   'api/v1/admin',
   'api/v1/owner',
   'api/v1/favorites',

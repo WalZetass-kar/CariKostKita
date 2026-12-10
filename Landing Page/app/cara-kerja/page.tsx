@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '@/components/layout/PublicNavbar';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { LottieIllustration } from '@/components/ui/LottieIllustration';
 
 export const metadata: Metadata = {
   title: 'Cara Kerja | CariKostKita',
@@ -71,6 +72,7 @@ export default function CaraKerjaPage() {
       <PublicNavbar />
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 space-y-14">
         <div className="text-center max-w-2xl mx-auto space-y-3">
+          <LottieIllustration name="guide" size={96} className="mb-1" />
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
             Panduan Platform
           </p>

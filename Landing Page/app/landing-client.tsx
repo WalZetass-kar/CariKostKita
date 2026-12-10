@@ -17,6 +17,8 @@ import {
   type StoryChapter,
 } from '../components/landing/MotionPrimitives';
 import { LandingMotionRuntime } from '../components/landing/LandingMotionRuntime';
+import { RoughEmphasis, splitHeadlineEmphasis } from '../components/ui/RoughEmphasis';
+import { LottieIllustration } from '../components/ui/LottieIllustration';
 import { useAuth } from '../components/providers/AppProviders';
 import {
   PEKANBARU_CAMPUSES,
@@ -693,7 +695,7 @@ export default function LandingClient({
         <aside
           role="region"
           aria-label="Pengumuman Penting"
-          className="bg-[var(--brand)] text-white text-xs sm:text-sm font-semibold py-2.5 px-4 text-center flex items-center justify-center gap-2 z-40 relative"
+          className="bg-[var(--brand)] text-white text-xs sm:text-sm font-semibold pt-20 pb-2.5 lg:pt-24 px-4 text-center flex items-center justify-center gap-2 z-40 relative"
         >
           <span>{appConfig.bannerText}</span>
           {appConfig.bannerLink && (
@@ -709,14 +711,29 @@ export default function LandingClient({
         <ParallaxLayer speed={0.22} maxOffsetPx={72} className="hero-city-bg" />
 
         <div className="shell relative z-10 w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-center pt-8 pb-20 sm:py-14 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-center pt-24 pb-14 sm:pt-28 sm:pb-16 lg:py-16">
             {/* Editorial Copy + Search Form + 4 Static Campus Chips */}
             <div className="lg:col-span-7 xl:col-span-6 space-y-5 text-center lg:text-left">
               <h1 className="hero-title ckk-hero-entry ckk-hero-entry--title">
-                {appConfig.heroHeadline &&
-                appConfig.heroHeadline !== 'Temukan Kost Nyaman & Terpercaya di Pekanbaru'
-                  ? appConfig.heroHeadline
-                  : 'Temukan Tempat Tinggal yang Terasa Seperti Rumah.'}
+                {(() => {
+                  const headlineText =
+                    appConfig.heroHeadline &&
+                    appConfig.heroHeadline !== 'Temukan Kost Nyaman & Terpercaya di Pekanbaru'
+                      ? appConfig.heroHeadline
+                      : 'Temukan Tempat Tinggal yang Terasa Seperti Rumah.';
+                  const { prefix, focus } = splitHeadlineEmphasis(headlineText);
+                  if (!focus) return headlineText;
+                  return (
+                    <>
+                      {prefix}{' '}
+                      <RoughEmphasis
+                        className={`text-[#FDF2DC] ${focus.length <= 16 ? 'whitespace-nowrap' : ''}`}
+                      >
+                        {focus}
+                      </RoughEmphasis>
+                    </>
+                  );
+                })()}
               </h1>
 
               <p className="hero-subtitle ckk-hero-entry ckk-hero-entry--subtitle mx-auto lg:mx-0">
@@ -770,7 +787,7 @@ export default function LandingClient({
                   Akses Cepat Dekat Kampus:
                 </span>
                 <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                  {PEKANBARU_CAMPUSES.slice(0, 4).map((campus) => (
+                  {PEKANBARU_CAMPUSES.map((campus) => (
                     <Link
                       key={campus.id}
                       href={campus.href}
@@ -1021,10 +1038,8 @@ export default function LandingClient({
               ))}
             </HorizontalSnapRail>
           ) : (
-            <div className="text-center py-14 bg-[#FCFAF5] rounded-2xl border border-[#E8E0D5] px-4">
-              <div className="w-12 h-12 rounded-full bg-[#E8E0D5] flex items-center justify-center mx-auto mb-4 text-[#5C4E4B]">
-                <FontAwesomeIcon icon={faSearch} />
-              </div>
+            <div className="text-center py-12 bg-[#FCFAF5] rounded-2xl border border-[#E8E0D5] px-4">
+              <LottieIllustration name="search" size={92} className="mb-2" />
               <h3 className="text-lg font-bold text-[#261B19] mb-1">
                 Tidak ada kost ditemukan untuk kategori ini
               </h3>

@@ -17,6 +17,7 @@ import {
   Building2,
   ExternalLink,
   Scale,
+  Sparkles,
 } from 'lucide-react';
 import type { KostItem } from '@/lib/types';
 import {
@@ -623,6 +624,14 @@ export function KostSearchWorkspace({
             <Scale className="h-4 w-4" />
             <span>{compareMode ? 'Selesai Bandingkan' : 'Bandingkan'}</span>
           </button>
+
+          <Link
+            href="/app/asisten"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#790F13]/30 bg-[#FDF2F2] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Asisten AI</span>
+          </Link>
 
           <div className="inline-flex h-11 items-center rounded-xl border border-[#E8E0D5] bg-white p-1">
             <button

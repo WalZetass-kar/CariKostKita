@@ -54,6 +54,9 @@ class Settings(BaseSettings):
         default="https://carikostkita.my.id",
         validation_alias=AliasChoices("PUBLIC_SITE_URL", "NEXT_PUBLIC_SITE_URL"),
     )
+    environment: str = Field(default="development", validation_alias="ENVIRONMENT")
+    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", validation_alias="GEMINI_MODEL")
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True

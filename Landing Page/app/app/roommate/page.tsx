@@ -24,6 +24,9 @@ const CAMPUS_CHIPS = [
   { key: 'UIN', label: 'UIN Suska' },
   { key: 'UIR', label: 'UIR' },
   { key: 'PCR', label: 'PCR' },
+  { key: 'UMRI', label: 'UMRI' },
+  { key: 'UNILAK', label: 'Unilak' },
+  { key: 'LP3I', label: 'LP3I Pekanbaru' },
 ];
 
 const BUDGET_PRESETS = [

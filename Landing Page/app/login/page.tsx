@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle2, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, LogIn, MapPin, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { useAuth, useToast } from '@/components/providers/AppProviders';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl, resolvePostLoginPath } from '@/lib/slug';
 import { LoadingSpinner } from '@/components/ui/Primitives';
@@ -139,30 +139,76 @@ function LoginFormInner() {
     );
   }
 
-  return (
-    <AuthPageShell>
-      <div className="flex items-center gap-3">
-        <img
-          src="/icon.png"
-          alt="CariKostKita"
-          className="h-11 w-11 shrink-0 rounded-xl border border-white/30 bg-white object-cover shadow-sm"
-        />
-        <div>
-          <h1 className="text-xl font-extrabold text-white leading-tight">Masuk ke CariKostKita</h1>
-          <p className="text-xs text-[#F8E5E5]/85 mt-0.5">
-            Gunakan akun yang sama dengan aplikasi Android Anda
-          </p>
+  const welcomeAside = (
+    <>
+      <div className="space-y-3 lg:space-y-5">
+        <div className="flex items-center gap-3">
+          <img
+            src="/icon.png"
+            alt="CariKostKita"
+            className="h-10 w-10 lg:h-12 lg:w-12 shrink-0 rounded-xl border border-white/30 bg-white object-cover shadow-sm"
+          />
+          <div className="min-w-0">
+            <span className="hidden lg:inline-block rounded-full border border-[#E8C589]/40 bg-white/10 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wider text-[#E8C589] mb-1">
+              CariKostKita Pekanbaru
+            </span>
+            <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold text-white leading-tight tracking-tight">
+              Selamat Datang Kembali
+            </h1>
+            <p className="text-xs lg:hidden text-[#F8E5E5]/90 truncate">
+              Masuk untuk akses favorit, chat &amp; aplikasi Android.
+            </p>
+          </div>
         </div>
+
+        <p className="hidden lg:block text-sm text-[#F8E5E5]/90 leading-relaxed max-w-md">
+          Masuk ke satu akun CariKostKita Anda yang tersinkron langsung antara portal web dan aplikasi Android untuk memantau kost favorit, survei, dan percakapan dengan pemilik.
+        </p>
+
+        <ul className="hidden lg:flex flex-col gap-3 pt-1 text-sm text-[#F8E5E5]/95">
+          <li className="flex items-start gap-2.5">
+            <MapPin className="h-4 w-4 shrink-0 text-[#E8C589] mt-0.5" />
+            <span>Pencarian peta interaktif &amp; kost strategis dekat kampus Pekanbaru</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <Smartphone className="h-4 w-4 shrink-0 text-[#E8C589] mt-0.5" />
+            <span>Favorit, Roommate &amp; riwayat chat langsung tersinkron ke Android v1.0</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#E8C589] mt-0.5" />
+            <span>Pengajuan survei &amp; sewa langsung ke pemilik sah tanpa komisi</span>
+          </li>
+        </ul>
+      </div>
+
+      <p className="hidden lg:block pt-6 border-t border-white/15 text-xs font-semibold text-[#E8C589]/90">
+        Satu akun untuk Pencari Kost &amp; Dashboard Pemilik Properti.
+      </p>
+    </>
+  );
+
+  return (
+    <AuthPageShell splitAside={welcomeAside}>
+      <div className="hidden lg:block space-y-1">
+        <h2 className="text-xl font-extrabold text-[#261B19] tracking-tight">
+          Masuk ke Akun Anda
+        </h2>
+        <p className="text-xs text-[#6A5D5A]">
+          Gunakan Google Sign-In atau email yang terdaftar di CariKostKita.
+        </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-300/45 bg-red-950/60 px-4 py-3 text-xs font-semibold text-red-100">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+        >
           {error}
         </div>
       )}
 
-      <div className="space-y-4">
-        <div className="rounded-xl bg-white p-1 shadow-sm">
+      <div className="space-y-2 sm:space-y-2.5">
+        <div className="rounded-xl border border-[#E8E0D5] bg-white p-0.5 shadow-sm">
           <GoogleSignInButton
             mode="signin"
             disabled={loading}
@@ -172,50 +218,56 @@ function LoginFormInner() {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-white/20" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#E8C589] whitespace-nowrap">
+          <div className="h-px flex-1 bg-[#E8E0D5]" />
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6A5D5A] whitespace-nowrap">
             atau masuk dengan email
           </span>
-          <div className="h-px flex-1 bg-white/20" />
+          <div className="h-px flex-1 bg-[#E8E0D5]" />
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3">
         <div>
-          <label className="block text-xs font-bold text-[#F8E5E5] mb-1.5">Alamat Email</label>
+          <label htmlFor="login-email" className="block text-xs font-bold text-[#5C4E4B] mb-1">
+            Alamat Email
+          </label>
           <input
+            id="login-email"
             type="email"
             required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nama@email.com"
-            className="h-11 w-full rounded-xl border border-white/25 bg-white/95 px-3.5 text-sm text-[#261B19] placeholder:text-[#6A5D5A] focus:border-[#E8C589] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E8C589]/35 transition"
+            className="h-10 sm:h-11 w-full rounded-xl border border-[#D8CEBF] bg-white px-3.5 text-sm text-[#261B19] placeholder:text-[#6A5D5A] focus:border-[#790F13] focus:outline-none focus:ring-2 focus:ring-[#790F13]/15 transition"
           />
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-bold text-[#F8E5E5]">Kata Sandi</label>
-            <Link href="/forgot-password" className="text-xs font-bold text-[#E8C589] hover:underline">
+          <div className="flex items-center justify-between mb-1">
+            <label htmlFor="login-password" className="block text-xs font-bold text-[#5C4E4B]">
+              Kata Sandi
+            </label>
+            <Link href="/forgot-password" className="text-xs font-bold text-[#790F13] hover:underline">
               Lupa kata sandi?
             </Link>
           </div>
           <div className="relative">
             <input
+              id="login-password"
               type={showPwd ? 'text' : 'password'}
               required
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="h-11 w-full rounded-xl border border-white/25 bg-white/95 px-3.5 pr-10 text-sm text-[#261B19] placeholder:text-[#6A5D5A] focus:border-[#E8C589] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E8C589]/35 transition"
+              className="h-10 sm:h-11 w-full rounded-xl border border-[#D8CEBF] bg-white px-3.5 pr-11 text-sm text-[#261B19] placeholder:text-[#6A5D5A] focus:border-[#790F13] focus:outline-none focus:ring-2 focus:ring-[#790F13]/15 transition"
             />
             <button
               type="button"
               onClick={() => setShowPwd((v) => !v)}
               aria-label="Lihat kata sandi"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C4E4B] hover:text-[#790F13]"
+              className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center text-[#5C4E4B] hover:text-[#790F13]"
             >
               {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -225,16 +277,16 @@ function LoginFormInner() {
         <button
           type="submit"
           disabled={loading}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-white to-[#FDF2DC] text-sm font-extrabold text-[#790F13] shadow-md hover:brightness-95 disabled:opacity-50 transition"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#790F13] text-sm font-extrabold text-white shadow-sm hover:bg-[#5F0C0F] disabled:opacity-50 transition"
         >
           <LogIn className="h-4 w-4" />
           {loading ? 'Memeriksa Akun...' : 'Masuk Sekarang'}
         </button>
       </form>
 
-      <p className="text-center text-xs text-[#F8E5E5]/85">
+      <p className="text-center text-xs text-[#5C4E4B]">
         Belum punya akun?{' '}
-        <Link href="/register" className="font-extrabold text-[#E8C589] hover:underline">
+        <Link href="/register" className="font-extrabold text-[#790F13] hover:underline">
           Daftar Akun Baru
         </Link>
       </p>

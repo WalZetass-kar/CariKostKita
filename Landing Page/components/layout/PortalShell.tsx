@@ -32,6 +32,7 @@ import {
   ArrowLeftRight,
   ChevronDown,
   Receipt,
+  Sparkles,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
@@ -124,6 +125,7 @@ export function PortalShell({
   }, [user?.avatar_url]);
   const isWorkspaceRoute = Boolean(
     pathname?.startsWith('/app/chat') ||
+      pathname?.startsWith('/app/asisten') ||
       pathname?.startsWith('/pemilik/pesan') ||
       pathname?.startsWith('/admin/chat')
   );
@@ -223,6 +225,7 @@ export function PortalShell({
       items: [
         { href: '/app', label: 'Beranda', icon: Home },
         { href: '/app/cari', label: 'Cari Kost', icon: Search },
+        { href: '/app/asisten', label: 'Asisten AI', icon: Sparkles },
         { href: '/app/favorit', label: 'Favorit', icon: Heart },
         { href: '/app/roommate', label: 'Cari Teman Sekamar', icon: Users },
       ],
@@ -297,7 +300,6 @@ export function PortalShell({
       items: [
         { href: '/admin/iklan', label: 'Manajemen Iklan', icon: Megaphone },
         { href: '/admin/banner', label: 'Banner & Konten', icon: ImageIcon },
-        { href: '/admin/notifikasi', label: 'Notifikasi & Siaran', icon: Bell },
         { href: '/admin/laporan', label: 'Laporan & Analitik', icon: Flag },
         { href: '/admin/pengaturan', label: 'Pengaturan Platform', icon: Settings },
         { href: '/admin/system', label: 'Sistem & Audit Log', icon: ServerCog },
@@ -792,27 +794,44 @@ export function PortalShell({
               >
                 <Menu className="h-4 w-4" />
               </button>
-              <Link
-                href={roleMode === 'user' ? '/app/notifikasi' : roleMode === 'owner' ? '/pemilik/pesan' : '/admin/notifikasi'}
-                className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
-                  pathname?.startsWith('/app/notifikasi')
-                    ? 'border-[#790F13] bg-[#FDF2F2] text-[#790F13]'
-                    : 'border-[#E8E0D5] bg-white text-[#261B19] hover:border-[#790F13] hover:text-[#790F13]'
-                }`}
-                aria-label="Notifikasi"
-                title="Notifikasi"
-              >
-                <Bell className="h-4 w-4" />
-                {(roleMode === 'user' ? unreadNotif : unreadNotif + unreadChats) > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#790F13] px-1 text-[10px] font-bold text-white tabular-nums">
-                    {(roleMode === 'user' ? unreadNotif : unreadNotif + unreadChats) > 99
-                      ? '99+'
-                      : roleMode === 'user'
-                        ? unreadNotif
-                        : unreadNotif + unreadChats}
-                  </span>
-                )}
-              </Link>
+              {roleMode !== 'admin' && (
+                <div className="flex items-center gap-2">
+                  {roleMode === 'user' && (
+                    <Link
+                      href="/app/asisten"
+                      className={`inline-flex lg:hidden h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
+                        pathname?.startsWith('/app/asisten')
+                          ? 'border-[#790F13] bg-[#FDF2F2] text-[#790F13]'
+                          : 'border-[#E8E0D5] bg-white text-[#261B19] hover:border-[#790F13] hover:text-[#790F13]'
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#790F13]" />
+                      <span>Asisten AI</span>
+                    </Link>
+                  )}
+                  <Link
+                    href={roleMode === 'user' ? '/app/notifikasi' : '/pemilik/pesan'}
+                    className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+                      pathname?.startsWith('/app/notifikasi')
+                        ? 'border-[#790F13] bg-[#FDF2F2] text-[#790F13]'
+                        : 'border-[#E8E0D5] bg-white text-[#261B19] hover:border-[#790F13] hover:text-[#790F13]'
+                    }`}
+                    aria-label="Notifikasi"
+                    title="Notifikasi"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {(roleMode === 'user' ? unreadNotif : unreadNotif + unreadChats) > 0 && (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#790F13] px-1 text-[10px] font-bold text-white tabular-nums">
+                        {(roleMode === 'user' ? unreadNotif : unreadNotif + unreadChats) > 99
+                          ? '99+'
+                          : roleMode === 'user'
+                            ? unreadNotif
+                            : unreadNotif + unreadChats}
+                      </span>
+                    )}
+                  </Link>
+                </div>
+              )}
             </header>
           )}
 

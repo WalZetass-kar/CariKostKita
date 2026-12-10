@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Loader2, Inbox } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { LottieIllustration, type LottiePresetName } from '@/components/ui/LottieIllustration';
 
 export function StatusBadge({ status }: { status?: string | null }) {
   const val = String(status || 'NONE').toUpperCase();
@@ -104,17 +105,23 @@ export function EmptyState({
   description,
   action,
   icon,
+  lottie = 'search',
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
   icon?: React.ReactNode;
+  lottie?: LottiePresetName;
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-[#D8CEBF] bg-white p-10 text-center">
-      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F6F2EA] text-[#790F13]">
-        {icon || <Inbox className="h-6 w-6" />}
-      </div>
+      {icon ? (
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F6F2EA] text-[#790F13]">
+          {icon}
+        </div>
+      ) : (
+        <LottieIllustration name={lottie} size={92} className="mb-2" />
+      )}
       <h3 className="text-base font-extrabold text-[#261B19]">{title}</h3>
       <p className="mx-auto mt-1 max-w-md text-sm text-[#5C4E4B]">{description}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}

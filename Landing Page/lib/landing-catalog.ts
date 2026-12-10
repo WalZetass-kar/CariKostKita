@@ -7,7 +7,7 @@ export interface CampusPopularKost extends KostItem {
 }
 
 export interface CampusPopularSummary {
-  id: 'UNRI' | 'UIN' | 'UIR' | 'PCR' | 'UMRI' | 'UNILAK';
+  id: 'UNRI' | 'UIN' | 'UIR' | 'PCR' | 'UMRI' | 'UNILAK' | 'LP3I';
   shortName: string;
   fullName: string;
   areaLabel: string;
@@ -21,7 +21,7 @@ export interface CampusPopularSummary {
 }
 
 export const PEKANBARU_CAMPUSES: Array<{
-  id: 'UNRI' | 'UIN' | 'UIR' | 'PCR' | 'UMRI' | 'UNILAK';
+  id: 'UNRI' | 'UIN' | 'UIR' | 'PCR' | 'UMRI' | 'UNILAK' | 'LP3I';
   shortName: string;
   fullName: string;
   areaLabel: string;
@@ -96,6 +96,17 @@ export const PEKANBARU_CAMPUSES: Array<{
     lng: 101.4342,
     keywords: ['unilak', 'lancang kuning', 'yos sudarso', 'rumbai', 'umban sari'],
     href: '/cari?kota=Kota+Pekanbaru&lat=0.5762&lng=101.4342&kampus=UNILAK&sort=TERDEKAT',
+  },
+  {
+    id: 'LP3I',
+    shortName: 'LP3I Pekanbaru',
+    fullName: 'Politeknik LP3I Pekanbaru',
+    areaLabel: 'Bukit Raya • Jl. Taman Sari',
+    logoUrl: '/campuses/lp3i.png',
+    lat: 0.491,
+    lng: 101.4562,
+    keywords: ['lp3i', 'taman sari', 'tangkerang', 'tengkerang', 'bukit raya', 'sudirman'],
+    href: '/cari?kota=Kota+Pekanbaru&lat=0.491&lng=101.4562&kampus=LP3I&sort=TERDEKAT',
   },
 ];
 

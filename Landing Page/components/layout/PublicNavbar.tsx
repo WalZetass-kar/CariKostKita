@@ -17,7 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useAuth, useToast } from '@/components/providers/AppProviders';
-import { isAdminRole, isOwnerRole } from '@/lib/slug';
+import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
 import { ConfirmModal } from '@/components/ui/Modal';
 
 const NAV_LINKS = [
@@ -47,6 +47,7 @@ export function PublicNavbar({
   const { toast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -54,7 +55,7 @@ export function PublicNavbar({
 
   useEffect(() => {
     if (variant !== 'floating') return;
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => setScrolled(window.scrollY > 420);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -101,64 +102,30 @@ export function PublicNavbar({
 
   const headerClass =
     variant === 'floating'
-      ? `sticky top-0 lg:fixed lg:inset-x-0 lg:top-3 z-50 transition-all`
-      : `sticky top-0 z-50 border-b border-[#E8E0D5]/85 transition-all`;
+      ? 'sticky top-0 lg:fixed lg:inset-x-0 lg:top-3 z-50 lg:px-4 transition-all'
+      : 'sticky top-0 z-50 bg-[#FCFAF5] border-b border-[#E8E0D5] shadow-[0_4px_16px_rgba(41,4,6,0.06)] transition-all';
 
   const innerWrapClass =
     variant === 'floating'
-      ? `relative overflow-hidden mx-auto flex h-[70px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 transition-all duration-300 ${
+      ? `relative mx-auto flex h-[64px] lg:h-[70px] max-w-7xl items-center justify-between gap-4 px-3.5 sm:px-6 bg-[#FCFAF5] border-b border-[#E8E0D5] lg:rounded-2xl lg:border lg:border-[#E8E0D5] transition-all duration-300 ${
           scrolled
-            ? 'lg:rounded-2xl lg:border lg:border-white/80'
-            : 'border-b border-white/60 lg:rounded-2xl lg:border lg:border-white/75'
+            ? 'lg:shadow-[0_14px_34px_rgba(41,4,6,0.14)]'
+            : 'lg:shadow-[0_10px_28px_rgba(41,4,6,0.10)]'
         }`
-      : 'relative overflow-hidden mx-auto flex h-[70px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6';
+      : 'relative mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6';
 
-  const glassStyle: React.CSSProperties =
-    variant === 'floating'
-      ? scrolled
-        ? {
-            background:
-              'linear-gradient(135deg, rgba(255,255,255,0.84) 0%, rgba(252,250,245,0.74) 55%, rgba(255,255,255,0.80) 100%)',
-            boxShadow:
-              'inset 0 1px 0 rgba(255,255,255,0.96), inset 0 -1px 0 rgba(121,15,19,0.08), 0 14px 34px rgba(41,4,6,0.16)',
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-          }
-        : {
-            background:
-              'linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(252,250,245,0.64) 52%, rgba(255,255,255,0.74) 100%)',
-            boxShadow:
-              'inset 0 1px 0 rgba(255,255,255,0.94), inset 0 -1px 0 rgba(121,15,19,0.08), 0 10px 28px rgba(41,4,6,0.14)',
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-          }
-      : {
-          background:
-            'linear-gradient(135deg, rgba(255,255,255,0.86) 0%, rgba(252,250,245,0.78) 60%, rgba(255,255,255,0.84) 100%)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.92), 0 4px 16px rgba(41,4,6,0.06)',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-        };
+  const avatarSrc = user && !avatarBroken ? normalizeMediaUrl(user.avatar_url) : null;
 
   return (
     <>
-    <header className={headerClass} style={variant === 'sticky' ? glassStyle : undefined}>
-      <div className={innerWrapClass} style={variant === 'floating' ? glassStyle : undefined}>
-        {/* Specular optical glass sheen (no blur) */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(112deg, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.08) 38%, rgba(255,255,255,0) 58%, rgba(255,255,255,0.22) 100%)',
-          }}
-        />
+    <header className={headerClass}>
+      <div className={innerWrapClass}>
         {/* Brand */}
-        <Link href="/" className="flex min-h-[44px] items-center gap-2.5 shrink-0">
+        <Link href="/" className="relative z-10 flex min-h-[44px] items-center gap-2.5 shrink-0">
           <img
             src={logoUrl || '/icon.png'}
             alt={brandName}
-            className="h-9 w-9 rounded-xl object-cover border border-[#E8E0D5]"
+            className="h-9 w-9 rounded-xl object-cover border border-[#E8E0D5] bg-white"
           />
           <span className="text-lg font-extrabold tracking-tight text-[#790F13]">
             {brandName}
@@ -166,7 +133,7 @@ export function PublicNavbar({
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Navigasi Utama">
+        <nav className="relative z-10 hidden lg:flex items-center gap-1" aria-label="Navigasi Utama">
           {NAV_LINKS.map((item) => {
             const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href);
             return (
@@ -174,9 +141,9 @@ export function PublicNavbar({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center rounded-lg px-3.5 text-sm font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-sm font-semibold transition ${
                   active
-                    ? 'bg-[#FDF2F2] text-[#790F13]'
+                    ? 'bg-[#FDF2F2] text-[#790F13] font-bold'
                     : 'text-[#5C4E4B] hover:bg-[#F6F2EA] hover:text-[#261B19]'
                 }`}
               >
@@ -187,7 +154,7 @@ export function PublicNavbar({
         </nav>
 
         {/* Right Actions */}
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
+        <div className="relative z-20 hidden lg:flex items-center gap-2 shrink-0">
           <Link
             href={pasangKostHref}
             className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#790F13] bg-[#FDF2F2] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition whitespace-nowrap"
@@ -206,27 +173,37 @@ export function PublicNavbar({
               </Link>
               <Link
                 href="/register"
-                className="inline-flex h-11 items-center justify-center rounded-xl bg-[#790F13] px-4 text-sm font-bold text-white hover:bg-[#5F0C0F] transition shadow-sm whitespace-nowrap"
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-[#790F13] px-4 text-sm font-extrabold text-white hover:bg-[#5F0C0F] transition shadow-sm whitespace-nowrap"
               >
                 Daftar
               </Link>
             </>
           ) : user ? (
-            <div className="relative" ref={menuContainerRef}>
+            <div className="relative z-30" ref={menuContainerRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
-                className="flex h-11 items-center gap-2 rounded-xl border border-[#D8CEBF] bg-white px-3 text-sm font-bold text-[#261B19] hover:bg-[#F6F2EA] transition whitespace-nowrap"
+                className="flex h-11 items-center gap-2 rounded-xl border border-[#D8CEBF] bg-white px-3 text-sm font-bold text-[#261B19] hover:border-[#790F13]/50 hover:bg-[#FAF6EE] transition whitespace-nowrap"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#790F13] text-xs font-extrabold text-white">
-                  {(user.nama || user.email || 'U').slice(0, 1).toUpperCase()}
-                </span>
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={user.nama || 'Akun'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarBroken(true)}
+                    className="h-7 w-7 rounded-lg object-cover border border-[#E8E0D5]"
+                  />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#790F13] text-xs font-extrabold text-white">
+                    {(user.nama || user.email || 'U').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
                 <span className="max-w-[120px] truncate">{user.nama || 'Akun'}</span>
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-[#E8E0D5] bg-white p-2 shadow-xl">
+                <div className="absolute right-0 top-full z-[70] mt-2 w-60 rounded-2xl border border-[#E8E0D5] bg-white p-2 shadow-2xl">
                   <div className="px-3 py-2 border-b border-[#E8E0D5]">
                     <p className="text-xs font-extrabold text-[#261B19] truncate">{user.nama}</p>
                     <p className="text-[11px] text-[#6A5D5A] truncate">{user.email}</p>
@@ -314,7 +291,7 @@ export function PublicNavbar({
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
-          className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E8E0D5] bg-white text-[#261B19] hover:border-[#790F13]"
+          className="relative z-10 lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E8E0D5] bg-white text-[#261B19] hover:border-[#790F13] transition"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -322,7 +299,7 @@ export function PublicNavbar({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#E8E0D5] bg-white px-4 py-4 space-y-3">
+        <div className="lg:hidden mt-2 mx-2.5 sm:mx-auto max-w-7xl rounded-2xl border border-[#E8E0D5] bg-[#FCFAF5] px-4 py-4 space-y-3 shadow-xl">
           <div className="grid gap-1">
             {NAV_LINKS.map((item) => (
               <Link

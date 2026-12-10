@@ -162,8 +162,8 @@ img {
   border: 1px solid rgba(216, 206, 191, 0.88);
   border-radius: 999px;
   background: rgba(252, 250, 245, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: 0 4px 20px rgba(48, 42, 40, 0.05);
 }
 
@@ -2105,8 +2105,8 @@ img {
     top: 0;
     background: rgba(252, 250, 245, 0.96);
     border-bottom: 1px solid var(--border-subtle);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .site-header--scrolled {
@@ -2151,5 +2151,37 @@ img {
 
   .mobile-nav-link.active {
     font-weight: 700;
+  }
+}
+
+@keyframes ckk-sketch-draw {
+  0% {
+    stroke-dashoffset: 102;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.ckk-sketch-stroke {
+  stroke-dasharray: 102;
+  stroke-dashoffset: 102;
+  opacity: 0;
+  animation-name: ckk-sketch-draw;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ckk-sketch-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
