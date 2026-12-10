@@ -2,6 +2,9 @@ package com.carikostkita.data.repository;
 
 import android.content.Context;
 import com.carikostkita.data.model.SurveyRequest;
+import com.carikostkita.data.model.SurveyKostOption;
+import com.carikostkita.data.model.SurveySlot;
+import com.carikostkita.data.remote.FastApiOwnerKostService;
 import com.carikostkita.data.remote.FastApiSurveyService;
 import com.carikostkita.data.remote.SupabaseClient;
 import com.carikostkita.data.remote.dto.SurveyCreateRequest;
@@ -10,6 +13,13 @@ import com.carikostkita.data.remote.dto.SurveyDto;
 import com.carikostkita.data.remote.dto.SurveyListResponse;
 import com.carikostkita.data.remote.dto.SurveyResponse;
 import com.carikostkita.data.remote.dto.SurveyStatusUpdateRequest;
+import com.carikostkita.data.remote.dto.SurveySlotCreateRequest;
+import com.carikostkita.data.remote.dto.SurveySlotDto;
+import com.carikostkita.data.remote.dto.SurveySlotListResponse;
+import com.carikostkita.data.remote.dto.SurveySlotUpdateRequest;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,10 +29,12 @@ import retrofit2.Response;
 public class SurveyRepository extends BaseRepository {
 
     private final FastApiSurveyService service;
+    private final FastApiOwnerKostService ownerKostService;
 
     public SurveyRepository(Context context) {
         super(context);
         service = SupabaseClient.getInstance().createSurveyService();
+        ownerKostService = SupabaseClient.getInstance().createOwnerKostService();
     }
 
     private String bearer() throws IOException {
@@ -52,6 +64,62 @@ public class SurveyRepository extends BaseRepository {
             if (body == null || body.data == null) return null;
             new AnalyticsRepository(context).log(AnalyticsRepository.SURVEY_REQUEST, kostId);
             return map(body.data);
+        });
+    }
+
+    public void requestSlot(String kostId, String slotId, String catatan, DataCallback<SurveyRequest> callback) {
+        async("requestSurveySlot", callback, () -> {
+            Response<SurveyResponse> response = service.create(bearer(), new SurveyCreateRequest(
+                    numericId(kostId, "ID kost"), numericId(slotId, "ID slot"), catatan)).execute();
+            SurveyResponse body = check("requestSurveySlot", response);
+            if (body == null || body.data == null) return null;
+            new AnalyticsRepository(context).log(AnalyticsRepository.SURVEY_REQUEST, kostId);
+            return map(body.data);
+        });
+    }
+
+    public void listSlots(String kostId, DataCallback<List<SurveySlot>> callback) {
+        async("listSurveySlots", callback, () -> {
+            Response<SurveySlotListResponse> response = service.listSlots(bearer(), numericId(kostId, "ID kost")).execute();
+            SurveySlotListResponse body = check("listSurveySlots", response);
+            List<SurveySlot> result = new ArrayList<>();
+            if (body != null && body.data != null) for (SurveySlotDto dto : body.data) result.add(mapSlot(dto));
+            return result;
+        });
+    }
+
+    public void createSlot(String kostId, String startsAt, String endsAt, DataCallback<Boolean> callback) {
+        async("createSurveySlot", callback, () -> {
+            Response<SurveyResponse> response = service.createSlot(bearer(), new SurveySlotCreateRequest(
+                    numericId(kostId, "ID kost"), startsAt, endsAt)).execute();
+            return check("createSurveySlot", response) != null;
+        });
+    }
+
+    public void updateSlot(String slotId, boolean isActive, DataCallback<Boolean> callback) {
+        async("updateSurveySlot", callback, () -> {
+            Response<SurveyResponse> response = service.updateSlot(bearer(), numericId(slotId, "ID slot"), new SurveySlotUpdateRequest(isActive)).execute();
+            return check("updateSurveySlot", response) != null;
+        });
+    }
+
+    public void listOwnerKosts(DataCallback<List<SurveyKostOption>> callback) {
+        async("listOwnerKostsForSurvey", callback, () -> {
+            Response<JsonObject> response = ownerKostService.listMyOwnerKosts(bearer(), 1, 100).execute();
+            JsonObject body = check("listOwnerKostsForSurvey", response);
+            List<SurveyKostOption> result = new ArrayList<>();
+            JsonArray rows = body != null && body.has("data") && body.get("data").isJsonArray() ? body.getAsJsonArray("data") : null;
+            if (rows != null) for (JsonElement element : rows) {
+                if (!element.isJsonObject()) continue;
+                JsonObject row = element.getAsJsonObject();
+                if (!row.has("id")) continue;
+                SurveyKostOption option = new SurveyKostOption();
+                option.id = row.get("id").getAsString();
+                option.name = row.has("name") && !row.get("name").isJsonNull() ? row.get("name").getAsString()
+                        : row.has("nama_kost") && !row.get("nama_kost").isJsonNull() ? row.get("nama_kost").getAsString() : "Kost #" + option.id;
+                result.add(option);
+            }
+            return result;
         });
     }
 
@@ -117,5 +185,15 @@ public class SurveyRepository extends BaseRepository {
         survey.checkedInAt = dto.checkedInAt;
         survey.createdAt = dto.createdAt;
         return survey;
+    }
+
+    private static SurveySlot mapSlot(SurveySlotDto dto) {
+        SurveySlot slot = new SurveySlot();
+        slot.id = dto.id;
+        slot.kostId = dto.kostId;
+        slot.startsAt = dto.startsAt;
+        slot.endsAt = dto.endsAt;
+        slot.isActive = dto.isActive;
+        return slot;
     }
 }

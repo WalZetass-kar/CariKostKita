@@ -972,6 +972,49 @@ public class DetailKostActivity extends AppCompatActivity {
     }
 
     private void pickSurveySchedule(Kost kost) {
+        new com.carikostkita.data.repository.SurveyRepository(this).listSlots(kost.getId(),
+                new DataCallback<java.util.List<com.carikostkita.data.model.SurveySlot>>() {
+                    @Override public void onSuccess(java.util.List<com.carikostkita.data.model.SurveySlot> slots) {
+                        if (isFinishing()) return;
+                        if (slots != null && !slots.isEmpty()) showSurveySlotPicker(kost, slots);
+                        else pickManualSurveySchedule(kost);
+                    }
+                    @Override public void onError(String message) {
+                        if (!isFinishing()) pickManualSurveySchedule(kost);
+                    }
+                });
+    }
+
+    private void showSurveySlotPicker(Kost kost, java.util.List<com.carikostkita.data.model.SurveySlot> slots) {
+        String[] labels = new String[slots.size()];
+        for (int i = 0; i < slots.size(); i++) {
+            com.carikostkita.data.model.SurveySlot slot = slots.get(i);
+            labels[i] = formatJadwal(slot.startsAt) + " sampai " + formatJadwal(slot.endsAt);
+        }
+        final int[] selected = {0};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Pilih slot survei tersedia")
+                .setSingleChoiceItems(labels, 0, (dialog, which) -> selected[0] = which)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Lanjut", (dialog, which) -> {
+                    com.carikostkita.data.model.SurveySlot slot = slots.get(selected[0]);
+                    AppDialogHelper.showInput(this, "Catatan untuk pemilik", "Opsional. Slot: " + labels[selected[0]],
+                            "Contoh: saya datang berdua", "", "Ajukan Survei", note ->
+                                    new com.carikostkita.data.repository.SurveyRepository(this).requestSlot(kost.getId(), slot.id, note,
+                                            new DataCallback<com.carikostkita.data.model.SurveyRequest>() {
+                                                @Override public void onSuccess(com.carikostkita.data.model.SurveyRequest ignored) {
+                                                    AppDialogHelper.showSuccessDialog(DetailKostActivity.this, "Survei Diajukan", "Pemilik akan mengonfirmasi slot pilihanmu.");
+                                                    setupSurvey(kost);
+                                                }
+                                                @Override public void onError(String message) {
+                                                    AppDialogHelper.showError(DetailKostActivity.this, "Gagal Mengajukan Survei", message);
+                                                }
+                                            }));
+                }).show();
+    }
+
+    /** Legacy-compatible fallback for kost owners that have not configured slots. */
+    private void pickManualSurveySchedule(Kost kost) {
         long tomorrow = System.currentTimeMillis() + 86400000L;
         com.google.android.material.datepicker.CalendarConstraints constraints = new com.google.android.material.datepicker.CalendarConstraints.Builder()
                 .setValidator(com.google.android.material.datepicker.DateValidatorPointForward.from(tomorrow - 86400000L))

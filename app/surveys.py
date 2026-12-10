@@ -143,7 +143,6 @@ def list_survey_slots(
             context.database.table("owner_survey_slots")
             .select(SURVEY_SLOT_COLUMNS)
             .eq("kost_id", kost_id)
-            .eq("is_active", True)
             .gt("starts_at", datetime.now(timezone.utc).isoformat())
             .order("starts_at")
             .limit(100)
