@@ -1087,7 +1087,10 @@ public class DetailKostActivity extends AppCompatActivity {
             public void onSuccess(java.util.List<com.carikostkita.data.model.Review> list) {
                 if (isFinishing()) return;
                 container.removeAllViews();
-                if (title != null && !list.isEmpty()) title.setText("Ulasan Penghuni (" + list.size() + ")");
+                if (title != null && !list.isEmpty()) {
+                    String trust = list.get(0).ownerTrustScore != null ? " · " + (list.get(0).ownerTrustLabel != null ? list.get(0).ownerTrustLabel : "Kepercayaan Pemilik") + " " + list.get(0).ownerTrustScore + "/100" : "";
+                    title.setText("Ulasan Penghuni (" + list.size() + ")" + trust);
+                }
                 if (list.isEmpty()) {
                     TextView empty = new TextView(DetailKostActivity.this);
                     empty.setText("Belum ada ulasan. Ulasan hanya bisa ditulis oleh pencari yang sudah survei, jadi lebih bisa dipercaya.");
@@ -1138,7 +1141,8 @@ public class DetailKostActivity extends AppCompatActivity {
 
     private void addReviewRow(android.widget.LinearLayout container, com.carikostkita.data.model.Review r) {
         View row = getLayoutInflater().inflate(R.layout.item_review, container, false);
-        ((TextView) row.findViewById(R.id.tv_review_name)).setText(r.namaUser != null ? r.namaUser : "Penghuni");
+        TextView reviewerName = row.findViewById(R.id.tv_review_name);
+        reviewerName.setText((r.namaUser != null ? r.namaUser : "Penghuni") + (r.isVerifiedStay ? " · Penghuni Terverifikasi" : ""));
         StringBuilder stars = new StringBuilder();
         for (int k = 0; k < 5; k++) stars.append(k < r.rating ? "★" : "☆");
         ((TextView) row.findViewById(R.id.tv_review_stars)).setText(stars.toString());
@@ -1224,6 +1228,10 @@ public class DetailKostActivity extends AppCompatActivity {
     private void showReviewDialog(Kost kost) {
         View view = getLayoutInflater().inflate(R.layout.dialog_write_review, null);
         android.widget.RatingBar bar = view.findViewById(R.id.rb_review);
+        android.widget.RatingBar cleanliness = view.findViewById(R.id.rb_review_cleanliness);
+        android.widget.RatingBar safety = view.findViewById(R.id.rb_review_safety);
+        android.widget.RatingBar accuracy = view.findViewById(R.id.rb_review_accuracy);
+        android.widget.RatingBar ownerResponse = view.findViewById(R.id.rb_review_owner_response);
         com.google.android.material.textfield.TextInputEditText et = view.findViewById(R.id.et_review);
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Ulasan untuk " + kost.getNamaKost())
@@ -1236,7 +1244,8 @@ public class DetailKostActivity extends AppCompatActivity {
                         return;
                     }
                     String text = et.getText() != null ? et.getText().toString().trim() : "";
-                    new com.carikostkita.data.repository.ReviewRepository(this).submit(kost.getId(), rating, text, new DataCallback<Boolean>() {
+                    new com.carikostkita.data.repository.ReviewRepository(this).submit(kost.getId(), rating, text,
+                            Math.round(cleanliness.getRating()), Math.round(safety.getRating()), Math.round(accuracy.getRating()), Math.round(ownerResponse.getRating()), new DataCallback<Boolean>() {
                         @Override
                         public void onSuccess(Boolean ok) {
                             Toast.makeText(DetailKostActivity.this, "Terima kasih atas ulasanmu", Toast.LENGTH_SHORT).show();

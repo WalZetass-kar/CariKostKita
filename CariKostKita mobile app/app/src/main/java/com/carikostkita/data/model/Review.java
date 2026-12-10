@@ -10,4 +10,11 @@ public class Review {
     public String komentar;
     public String createdAt;
     public boolean isVerifiedResident = true;
+    public boolean isVerifiedStay;
+    public Integer cleanlinessRating;
+    public Integer safetyRating;
+    public Integer accuracyRating;
+    public Integer ownerResponseRating;
+    public Integer ownerTrustScore;
+    public String ownerTrustLabel;
 }

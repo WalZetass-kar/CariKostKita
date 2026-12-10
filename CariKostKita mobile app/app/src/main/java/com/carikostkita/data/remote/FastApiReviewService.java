@@ -3,6 +3,7 @@ package com.carikostkita.data.remote;
 import com.carikostkita.data.remote.dto.ReviewListResponse;
 import com.carikostkita.data.remote.dto.ReviewResponse;
 import com.carikostkita.data.remote.dto.ReviewSubmitRequest;
+import com.carikostkita.data.remote.dto.SurveyEligibilityResponse;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -26,5 +27,11 @@ public interface FastApiReviewService {
             @Header("Authorization") String bearerToken,
             @Path("kostId") long kostId,
             @Body ReviewSubmitRequest body
+    );
+
+    @GET("api/v1/reviews/{kostId}/eligibility")
+    Call<SurveyEligibilityResponse> verifiedStayEligibility(
+            @Header("Authorization") String bearerToken,
+            @Path("kostId") long kostId
     );
 }
