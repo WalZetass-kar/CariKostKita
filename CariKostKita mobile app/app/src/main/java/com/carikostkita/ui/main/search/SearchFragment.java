@@ -185,6 +185,14 @@ public class SearchFragment extends Fragment implements KostAdapter.OnKostClickL
                 startActivity(intent);
             });
         }
+
+        View chipAi = view.findViewById(R.id.chip_search_ai_assistant);
+        if (chipAi != null) {
+            chipAi.setOnClickListener(v -> {
+                if (!AuthPrompt.require(requireActivity(), "menggunakan Asisten AI pencarian kost")) return;
+                startActivity(new Intent(requireContext(), com.carikostkita.ui.assistant.AssistantAiActivity.class));
+            });
+        }
     }
 
     private void setupRecyclerView() {

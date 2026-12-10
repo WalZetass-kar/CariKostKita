@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Send, MapPin, ArrowRight, Bot, User, ShieldCheck, Menu } from 'lucide-react';
+import { Sparkles, Send, MapPin, ArrowRight, Bot, User, Menu } from 'lucide-react';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { buildKostSlug, formatRupiah } from '@/lib/slug';
 import { useAuth } from '@/components/providers/AppProviders';
@@ -68,7 +68,7 @@ export default function DashboardAsistenAiPage() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: `Halo ${user?.nama || 'Sobat Kost'}! Saya Asisten AI CariKostKita. Tulis kriteria kost yang Anda cari dengan kalimat biasa — hasil langsung diambil dari database kost nyata.`,
+      text: `Halo ${user?.nama || 'Sobat Kost'}! Saya Asisten AI CariKostKita. Ceritakan saja kebutuhan kost yang kamu cari atau tanyakan apa pun seputar kost di sini.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -171,15 +171,11 @@ export default function DashboardAsistenAiPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-extrabold text-[#261B19] truncate">
-                Asisten AI Pencarian Kost
+                Asisten AI CariKostKita
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                <ShieldCheck className="h-3 w-3" />
-                Terproteksi · Maks 12/mnt
-              </span>
             </div>
             <p className="hidden sm:block text-xs text-[#5C4E4B]">
-              Terintegrasi dengan akun dashboard Anda dan katalog database kost Pekanbaru.
+              Cari rekomendasi kost sesuai kebutuhanmu lewat percakapan santai.
             </p>
           </div>
         </div>
@@ -303,7 +299,7 @@ export default function DashboardAsistenAiPage() {
           {loading && (
             <div className="flex items-center gap-2 text-xs font-semibold text-[#5C4E4B]">
               <Bot className="h-4 w-4 text-[#790F13] animate-pulse" />
-              <span>Mencocokkan kriteria dengan database kost...</span>
+              <span>Sedang mencarikan rekomendasi kost yang sesuai...</span>
             </div>
           )}
         </div>

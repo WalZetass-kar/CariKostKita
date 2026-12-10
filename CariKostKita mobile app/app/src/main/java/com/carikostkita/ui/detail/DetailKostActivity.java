@@ -1038,6 +1038,7 @@ public class DetailKostActivity extends AppCompatActivity {
         TextView title = findViewById(R.id.tv_detail_reviews_title);
         com.google.android.material.button.MaterialButton btnSeeAll = findViewById(R.id.btn_detail_see_all_reviews);
         if (container == null) return;
+        loadReviewSummary(kost);
         com.carikostkita.data.repository.ReviewRepository repo = new com.carikostkita.data.repository.ReviewRepository(this);
         repo.list(kost.getId(), new DataCallback<java.util.List<com.carikostkita.data.model.Review>>() {
             @Override
@@ -1091,6 +1092,69 @@ public class DetailKostActivity extends AppCompatActivity {
                 if (!isFinishing()) btnWrite.setVisibility(View.GONE);
             }
         });
+    }
+
+    private void loadReviewSummary(Kost kost) {
+        View card = findViewById(R.id.card_detail_review_summary);
+        TextView tvBadge = findViewById(R.id.tv_review_summary_badge);
+        TextView tvText = findViewById(R.id.tv_review_summary_text);
+        TextView tvPros = findViewById(R.id.tv_review_summary_pros);
+        TextView tvCons = findViewById(R.id.tv_review_summary_cons);
+        if (card == null || kost == null || kost.getId() == null) return;
+        long kostIdNum;
+        try {
+            kostIdNum = Long.parseLong(kost.getId());
+        } catch (NumberFormatException e) {
+            return;
+        }
+        com.carikostkita.data.remote.SupabaseClient.getInstance()
+                .createAssistantService()
+                .getReviewSummary(kostIdNum)
+                .enqueue(new retrofit2.Callback<com.carikostkita.data.remote.dto.ReviewSummaryResponse>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.carikostkita.data.remote.dto.ReviewSummaryResponse> call,
+                            retrofit2.Response<com.carikostkita.data.remote.dto.ReviewSummaryResponse> response) {
+                        if (isFinishing() || !response.isSuccessful() || response.body() == null) return;
+                        com.carikostkita.data.remote.dto.ReviewSummaryResponse s = response.body();
+                        card.setVisibility(View.VISIBLE);
+                        if (tvBadge != null) {
+                            tvBadge.setText("gemini".equalsIgnoreCase(s.engine)
+                                    ? "Ringkasan Pro & Kontra · Gemini AI"
+                                    : "Ringkasan Pro & Kontra Ulasan");
+                        }
+                        if (tvText != null) {
+                            tvText.setText(s.summaryText != null ? s.summaryText : "");
+                        }
+                        if (tvPros != null) {
+                            if (s.pros != null && !s.pros.isEmpty()) {
+                                StringBuilder sb = new StringBuilder("Kelebihan:\n");
+                                for (String p : s.pros) sb.append("• ").append(p).append("\n");
+                                tvPros.setText(sb.toString().trim());
+                                tvPros.setVisibility(View.VISIBLE);
+                            } else {
+                                tvPros.setVisibility(View.GONE);
+                            }
+                        }
+                        if (tvCons != null) {
+                            if (s.cons != null && !s.cons.isEmpty()) {
+                                StringBuilder sb = new StringBuilder("Catatan:\n");
+                                for (String c : s.cons) sb.append("• ").append(c).append("\n");
+                                tvCons.setText(sb.toString().trim());
+                                tvCons.setVisibility(View.VISIBLE);
+                            } else {
+                                tvCons.setVisibility(View.GONE);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(
+                            retrofit2.Call<com.carikostkita.data.remote.dto.ReviewSummaryResponse> call,
+                            Throwable t) {
+                        // Ringkasan ulasan bersifat opsional; jangan ganggu tampilan v1
+                    }
+                });
     }
 
     private void addReviewRow(android.widget.LinearLayout container, com.carikostkita.data.model.Review r) {

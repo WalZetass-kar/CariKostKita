@@ -18,6 +18,9 @@ import {
   BedDouble,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
+  ThumbsUp,
+  AlertCircle,
 } from 'lucide-react';
 import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem } from '@/lib/types';
 import {
@@ -116,6 +119,36 @@ export function KostDetailView({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSummary, setReviewSummary] = useState<{
+    total_reviews: number;
+    average_rating: number;
+    engine: string;
+    pros: string[];
+    cons: string[];
+    summary_text: string;
+  } | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+
+  const loadReviewSummary = async () => {
+    setLoadingSummary(true);
+    try {
+      const res = await fetch(`/api/bff/api/v1/kost/${kost.id}/reviews/summary`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setReviewSummary(json);
+      }
+    } catch {
+      // ignore optional summary load failure
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadReviewSummary();
+  }, [kost.id]);
 
   const [reportModal, setReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('Informasi tidak sesuai');
@@ -289,6 +322,7 @@ export function KostDetailView({
       }
       setReviewComment('');
       toast({ title: 'Ulasan berhasil disimpan', kind: 'success' });
+      void loadReviewSummary();
     } catch (err) {
       toast({
         title: err instanceof ApiClientError ? err.message : 'Gagal mengirim ulasan',
@@ -631,6 +665,67 @@ export function KostDetailView({
               <h2 className="text-lg font-extrabold text-[#261B19]">Ulasan Penghuni</h2>
               <span className="text-xs font-bold text-[#6A5D5A]">{reviews.length} ulasan</span>
             </div>
+
+            {/* Ringkasan Pro-Kontra Ulasan AI (Fitur K) */}
+            {!loadingSummary && reviewSummary && (
+              <div className="rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#790F13] text-[#E8C589]">
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </span>
+                    <p className="text-xs font-extrabold text-[#261B19]">
+                      Ringkasan Pro &amp; Kontra Ulasan
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-[#790F13]/20 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#790F13]">
+                    {reviewSummary.engine === 'gemini'
+                      ? 'Ringkasan AI'
+                      : reviewSummary.total_reviews > 0
+                        ? 'Ringkasan Ulasan'
+                        : 'Belum Ada Ulasan'}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-[#5C4E4B] leading-relaxed">
+                  {reviewSummary.summary_text}
+                </p>
+                {reviewSummary.total_reviews > 0 &&
+                  (reviewSummary.pros.length > 0 || reviewSummary.cons.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                        <p className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900">
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          Kelebihan (Pro)
+                        </p>
+                        {reviewSummary.pros.length > 0 ? (
+                          <ul className="space-y-1 text-xs text-emerald-900/90 list-disc pl-4">
+                            {reviewSummary.pros.map((p, idx) => (
+                              <li key={idx}>{p}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-emerald-800/80">Belum ada catatan keunggulan spesifik.</p>
+                        )}
+                      </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1.5">
+                        <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          Catatan (Kontra)
+                        </p>
+                        {reviewSummary.cons.length > 0 ? (
+                          <ul className="space-y-1 text-xs text-amber-900/90 list-disc pl-4">
+                            {reviewSummary.cons.map((c, idx) => (
+                              <li key={idx}>{c}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-xs text-amber-800/80">Belum ada keluhan yang tercatat.</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            )}
 
             {user && eligibleReview && (
               <form onSubmit={handleSubmitReview} className="rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 space-y-3">

@@ -234,6 +234,10 @@ public class SupabaseClient {
         return apiRetrofit.create(FastApiUserLookupService.class);
     }
 
+    public FastApiAssistantService createAssistantService() {
+        return apiRetrofit.create(FastApiAssistantService.class);
+    }
+
     public FastApiAdminUserService createAdminUserService() {
         return apiRetrofit.create(FastApiAdminUserService.class);
     }

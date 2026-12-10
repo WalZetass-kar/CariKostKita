@@ -96,6 +96,8 @@ def test_assistant_search_enforces_per_user_rate_limit(monkeypatch) -> None:
 
 def test_review_summary_handles_empty_and_real_reviews(monkeypatch) -> None:
     assistant.reset_assistant_rate_limits()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    get_settings.cache_clear()
 
     class FakeQuery:
         def __init__(self, rows):
@@ -180,7 +182,7 @@ def test_assistant_conversational_chat_and_empty_region_honesty(monkeypatch) -> 
     assert empty_body["total_found"] == 0
     assert empty_body["items"] == []
     assert "jakarta" in empty_body["summary_text"].lower()
-    assert "belum ada" in empty_body["summary_text"].lower()
+    assert "belum tersedia" in empty_body["summary_text"].lower()
 
     # 3. Campus search excludes out-of-city Batam kosts (>35 km)
     campus_res = client.post("/api/v1/assistant/search", json={"message": "Cari kost dekat LP3I Pekanbaru"})

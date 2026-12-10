@@ -107,4 +107,7 @@ public class KostDto {
 
     @SerializedName("top_facilities")
     public List<String> topFacilities;
+
+    @SerializedName("distance_km")
+    public Double distanceKm;
 }

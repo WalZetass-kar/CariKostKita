@@ -603,11 +603,13 @@ async def _generate_grounded_reply(
         "ATURAN KETAT FAKTA DATA:\n"
         "1. Kamu WAJIB berpegang teguh pada JSON FAKTA DATABASE di bawah.\n"
         "2. Jika intent='search' dan total_found==0 (terutama jika requested_location seperti Jakarta, Bandung, Rumbai, dll "
-        "tidak ada datanya di platform), katakan dengan jujur bahwa kost di daerah/kriteria tersebut BELUM ADA / belum tersedia "
-        "di database CariKostKita saat ini, lalu tawarkan wilayah nyata dari available_cities_in_platform.\n"
+        "tidak ada datanya di platform), katakan dengan jujur bahwa kost di daerah/kriteria tersebut BELUM TERSEDIA "
+        "di CariKostKita saat ini, lalu tawarkan pilihan kota yang tersedia dari available_cities_in_platform.\n"
         "3. Jika total_found > 0, rujuk HANYA kost, harga, alamat, dan fasilitas yang benar-benar ada pada database_items.\n"
         "4. Jika intent='chat', balas nyambung mengikuti riwayat chat (sapaan, obrolan, penjelasan platform CariKostKita, "
-        "atau follow-up kost yang pernah dibahas sebelumnya). Jangan pernah mengarang nama atau harga kost fiktif."
+        "atau follow-up kost yang pernah dibahas sebelumnya). Jangan pernah mengarang nama atau harga kost fiktif.\n"
+        "5. GAYA BAHASA: Jangan menyebut kata teknis seperti 'database', 'JSON', atau 'sistem internal' ke user; "
+        "jawablah secara alami seperti asisten CariKostKita."
     )
     contents = _build_history_contents(history)
     contents.append(
@@ -743,11 +745,11 @@ async def assistant_search_kost(
                 parts.append(f"maksimal Rp {int(local_filters['harga_max']):,}".replace(",", "."))
             criteria_str = ", ".join(parts) if parts else "kriteria Anda"
             if items:
-                reply_intro = f"Menampilkan {len(items)} pilihan kost nyata di database untuk {criteria_str}."
+                reply_intro = f"Menampilkan {len(items)} pilihan kost untuk {criteria_str}."
             else:
                 sample_cities = ", ".join(available_cities[:5])
                 reply_intro = (
-                    f"Maaf, saat ini belum ada data kost untuk {criteria_str} di database CariKostKita. "
+                    f"Maaf, saat ini belum tersedia kost untuk {criteria_str} di CariKostKita. "
                     f"Wilayah yang tersedia antara lain: {sample_cities}."
                 )
 
@@ -785,14 +787,34 @@ async def summarize_kost_reviews(kost_id: int) -> dict[str, Any]:
     """Summarize real pros and cons from public.reviews without fabricating feedback."""
     try:
         client = get_database_client()
-        res = (
-            client.table("reviews")
-            .select("rating,komentar,review_text,created_at")
-            .eq("kost_id", kost_id)
-            .order("created_at", desc=True)
-            .limit(50)
-            .execute()
-        )
+        try:
+            res = (
+                client.table("reviews")
+                .select("rating,komentar,review_text,created_at")
+                .eq("kost_id", kost_id)
+                .order("created_at", desc=True)
+                .limit(50)
+                .execute()
+            )
+        except Exception:
+            try:
+                res = (
+                    client.table("reviews")
+                    .select("rating,komentar,created_at")
+                    .eq("kost_id", kost_id)
+                    .order("created_at", desc=True)
+                    .limit(50)
+                    .execute()
+                )
+            except Exception:
+                res = (
+                    client.table("reviews")
+                    .select("rating,review_text,created_at")
+                    .eq("kost_id", kost_id)
+                    .order("created_at", desc=True)
+                    .limit(50)
+                    .execute()
+                )
         rows = res.data or []
     except Exception as exc:
         logger.warning("Failed to load reviews for summary kost_id=%s: %s", kost_id, exc)
@@ -814,26 +836,68 @@ async def summarize_kost_reviews(kost_id: int) -> dict[str, Any]:
 
     pros: list[str] = []
     cons: list[str] = []
+    review_samples: list[dict[str, Any]] = []
     for row in rows:
         txt = str(row.get("komentar") or row.get("review_text") or "").strip()
         if not txt:
             continue
         rating = float(row.get("rating") or 0)
         snippet = txt[:140] + ("..." if len(txt) > 140 else "")
+        review_samples.append({"rating": rating, "teks": txt[:240]})
         if rating >= 4 and len(pros) < 4:
             pros.append(snippet)
         elif rating <= 3 and len(cons) < 4:
             cons.append(snippet)
 
+    engine = "rule_based"
     summary_text = (
-        f"Dari {len(rows)} ulasan nyata (rata-rata {avg_rating}/5), "
+        f"Dari {len(rows)} ulasan penghuni (rata-rata {avg_rating}/5), "
         f"tercatat {len(pros)} poin keunggulan dan {len(cons)} catatan masukan penghuni."
     )
+
+    cfg = get_settings()
+    gemini_key = (cfg.gemini_api_key or "").strip()
+    if gemini_key and review_samples:
+        prompt = (
+            "Kamu meringkas ulasan penghuni kost di CariKostKita. "
+            "HANYA gunakan poin dari daftar ulasan nyata di bawah ini, JANGAN mengarang kelebihan atau kekurangan baru.\n"
+            'Balas JSON valid TANPA markdown: {"pros": string[], "cons": string[], "summary_text": string}.\n'
+            "- pros: maksimal 4 poin singkat kelebihan yang benar-benar disebut penghuni (kosong [] jika tidak ada).\n"
+            "- cons: maksimal 4 poin singkat kekurangan/masukan yang benar-benar disebut penghuni (kosong [] jika tidak ada).\n"
+            "- summary_text: 1-2 kalimat ringkas bahasa Indonesia.\n\n"
+            f"DATA ULASAN ({len(rows)} total, rata-rata {avg_rating}/5):\n"
+            f"{json.dumps(review_samples[:20], ensure_ascii=False)}"
+        )
+        gem = await _call_gemini(
+            [{"role": "user", "parts": [{"text": prompt}]}],
+            gemini_key,
+            cfg.gemini_model,
+            expect_json=True,
+        )
+        if isinstance(gem, dict):
+            gem_pros = [
+                re.sub(r"[<>`]", "", str(x)).strip()[:140]
+                for x in (gem.get("pros") or [])[:4]
+                if str(x).strip()
+            ]
+            gem_cons = [
+                re.sub(r"[<>`]", "", str(x)).strip()[:140]
+                for x in (gem.get("cons") or [])[:4]
+                if str(x).strip()
+            ]
+            gem_summary = re.sub(r"[<>`]", "", str(gem.get("summary_text") or "")).strip()[:280]
+            if gem_pros or gem_cons or gem_summary:
+                engine = "gemini"
+                pros = gem_pros
+                cons = gem_cons
+                if gem_summary:
+                    summary_text = gem_summary
+
     return {
         "kost_id": kost_id,
         "total_reviews": len(rows),
         "average_rating": avg_rating,
-        "engine": "rule_based",
+        "engine": engine,
         "pros": pros,
         "cons": cons,
         "summary_text": summary_text,
