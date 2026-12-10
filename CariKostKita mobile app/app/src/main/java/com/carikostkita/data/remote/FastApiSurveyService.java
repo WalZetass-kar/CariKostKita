@@ -21,7 +21,11 @@ import retrofit2.http.Query;
 /** Participant-scoped survey requests via FastAPI. */
 public interface FastApiSurveyService {
     @GET("api/v1/surveys/slots")
-    Call<SurveySlotListResponse> listSlots(@Header("Authorization") String bearerToken, @Query("kost_id") long kostId);
+    Call<SurveySlotListResponse> listSlots(
+            @Header("Authorization") String bearerToken,
+            @Query("kost_id") long kostId,
+            @Query("include_inactive") Boolean includeInactive
+    );
 
     @POST("api/v1/surveys/slots")
     Call<com.carikostkita.data.remote.dto.SurveyResponse> createSlot(@Header("Authorization") String bearerToken, @Body SurveySlotCreateRequest body);

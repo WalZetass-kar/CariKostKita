@@ -79,8 +79,14 @@ public class SurveyRepository extends BaseRepository {
     }
 
     public void listSlots(String kostId, DataCallback<List<SurveySlot>> callback) {
+        listSlots(kostId, false, callback);
+    }
+
+    public void listSlots(String kostId, boolean includeInactive, DataCallback<List<SurveySlot>> callback) {
         async("listSurveySlots", callback, () -> {
-            Response<SurveySlotListResponse> response = service.listSlots(bearer(), numericId(kostId, "ID kost")).execute();
+            Response<SurveySlotListResponse> response = service.listSlots(
+                    bearer(), numericId(kostId, "ID kost"), includeInactive ? Boolean.TRUE : null
+            ).execute();
             SurveySlotListResponse body = check("listSurveySlots", response);
             List<SurveySlot> result = new ArrayList<>();
             if (body != null && body.data != null) for (SurveySlotDto dto : body.data) result.add(mapSlot(dto));

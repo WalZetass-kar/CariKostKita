@@ -2337,6 +2337,44 @@ def test_public_review_endpoint_projects_safe_fields_and_requires_approved_kost(
     assert TestClient(app).put("/api/v1/reviews/301", json={"rating": 5}).status_code == 401
 
 
+def test_survey_slots_hide_inactive_for_non_owners_and_verified_stay_eligibility() -> None:
+    calls = []
+
+    class Query:
+        def __init__(self, table):
+            self.table = table
+
+        def __getattr__(self, method):
+            def record(*args, **kwargs):
+                calls.append((self.table, method, args))
+                return self
+            return record
+
+        def execute(self):
+            if self.table == "kosts":
+                return type("Result", (), {"data": []})()
+            if self.table == "bookings":
+                return type("Result", (), {"data": [{"id": 901}]})()
+            return type("Result", (), {"data": [{"id": 1, "kost_id": 301, "is_active": True}]})()
+
+    context = AuthenticatedContext(
+        user={"id": "auth-uuid"},
+        database=type("Database", (), {"table": lambda _self, name: Query(name)})(),
+        app_user_id=101,
+    )
+    res = survey_routes.list_survey_slots(kost_id=301, include_inactive=False, context=context)
+    assert res["data"][0]["is_active"] is True
+    assert ("owner_survey_slots", "eq", ("is_active", True)) in calls
+
+    with pytest.raises(Exception) as exc_info:
+        survey_routes.list_survey_slots(kost_id=301, include_inactive=True, context=context)
+    assert getattr(exc_info.value, "status_code", None) == 404
+
+    elig = review_routes.verified_stay_review_eligibility(kost_id=301, context=context)
+    assert elig == {"eligible": True}
+    assert ("bookings", "in_", ("status", ["LUNAS", "SELESAI"])) in calls
+
+
 def test_user_block_operations_derive_blocker_and_prevent_self_block() -> None:
     calls = []
 

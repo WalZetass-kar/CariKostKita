@@ -135,15 +135,22 @@ def _owner_kost_or_404(kost_id: int, owner_id: int, context: AuthenticatedContex
 @router.get("/slots")
 def list_survey_slots(
     kost_id: int = Query(ge=1),
+    include_inactive: bool = Query(default=False),
     context: AuthenticatedContext = Depends(get_authenticated_context),
 ) -> dict[str, list[dict[str, Any]]]:
-    """List future active slots visible to the caller for one kost."""
+    """List future slots for one kost; inactive slots are visible only to the kost owner."""
+    if include_inactive:
+        _owner_kost_or_404(kost_id, get_app_user_id(context), context)
     try:
-        rows = (
+        query = (
             context.database.table("owner_survey_slots")
             .select(SURVEY_SLOT_COLUMNS)
             .eq("kost_id", kost_id)
-            .gt("starts_at", datetime.now(timezone.utc).isoformat())
+        )
+        if not include_inactive:
+            query = query.eq("is_active", True)
+        rows = (
+            query.gt("starts_at", datetime.now(timezone.utc).isoformat())
             .order("starts_at")
             .limit(100)
             .execute()

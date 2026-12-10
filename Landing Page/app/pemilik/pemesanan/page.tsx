@@ -30,7 +30,7 @@ export default function PemilikPemesananPage() {
       return;
     }
     try {
-      const res = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kostId}`, {
+      const res = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kostId}&include_inactive=true`, {
         credentials: 'same-origin',
         cache: 'no-store',
       });

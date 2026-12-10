@@ -28,6 +28,7 @@ import com.carikostkita.util.AppDialogHelper;
 import com.carikostkita.util.PageHeader;
 import com.carikostkita.util.SessionManager;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
@@ -138,28 +139,34 @@ public class SurveyListActivity extends AppCompatActivity {
     }
 
     private void showSlotsForKost(SurveyKostOption kost) {
-        repo.listSlots(kost.id, new DataCallback<List<SurveySlot>>() {
+        repo.listSlots(kost.id, true, new DataCallback<List<SurveySlot>>() {
             @Override public void onSuccess(List<SurveySlot> slots) {
                 String[] labels = new String[slots == null ? 0 : slots.size()];
                 for (int i = 0; i < labels.length; i++) {
                     SurveySlot slot = slots.get(i);
                     labels[i] = when(slot.startsAt) + " (" + (slot.isActive ? "Aktif" : "Nonaktif") + ")";
                 }
-                new MaterialAlertDialogBuilder(SurveyListActivity.this)
+                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(SurveyListActivity.this)
                         .setTitle(kost.name)
-                        .setMessage(labels.length == 0 ? "Belum ada slot. Tambahkan jadwal ketersediaan baru." : "Ketuk slot untuk mengubah statusnya.")
-                        .setItems(labels, (dialog, which) -> toggleSlot(slots.get(which)))
                         .setNegativeButton("Tutup", null)
-                        .setPositiveButton("Tambah slot", (dialog, which) -> createSlotForKost(kost))
-                        .show();
+                        .setPositiveButton("Tambah slot", (dialog, which) -> createSlotForKost(kost));
+                if (labels.length == 0) {
+                    builder.setMessage("Belum ada slot. Tambahkan jadwal ketersediaan baru.");
+                } else {
+                    builder.setItems(labels, (dialog, which) -> toggleSlot(kost, slots.get(which)));
+                }
+                builder.show();
             }
             @Override public void onError(String message) { AppDialogHelper.showError(SurveyListActivity.this, "Slot Survei", message); }
         });
     }
 
-    private void toggleSlot(SurveySlot slot) {
+    private void toggleSlot(SurveyKostOption kost, SurveySlot slot) {
         repo.updateSlot(slot.id, !slot.isActive, new DataCallback<Boolean>() {
-            @Override public void onSuccess(Boolean ignored) { Toast.makeText(SurveyListActivity.this, "Status slot diperbarui", Toast.LENGTH_SHORT).show(); }
+            @Override public void onSuccess(Boolean ignored) {
+                Toast.makeText(SurveyListActivity.this, "Status slot diperbarui", Toast.LENGTH_SHORT).show();
+                showSlotsForKost(kost);
+            }
             @Override public void onError(String message) { AppDialogHelper.showError(SurveyListActivity.this, "Slot Survei", message); }
         });
     }
@@ -183,7 +190,7 @@ public class SurveyListActivity extends AppCompatActivity {
         com.google.android.material.timepicker.MaterialTimePicker picker = new com.google.android.material.timepicker.MaterialTimePicker.Builder()
                 .setTimeFormat(com.google.android.material.timepicker.TimeFormat.CLOCK_24H).setHour(Math.min(startHour + 1, 23)).setMinute(startMinute).setTitleText("Jam selesai slot").build();
         picker.addOnPositiveButtonClickListener(v -> {
-            java.util.Calendar day = java.util.Calendar.getInstance(); day.setTimeInMillis(dateUtc);
+            java.util.Calendar day = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); day.setTimeInMillis(dateUtc);
             java.util.Calendar start = java.util.Calendar.getInstance(); start.set(day.get(java.util.Calendar.YEAR), day.get(java.util.Calendar.MONTH), day.get(java.util.Calendar.DAY_OF_MONTH), startHour, startMinute, 0);
             java.util.Calendar end = java.util.Calendar.getInstance(); end.set(day.get(java.util.Calendar.YEAR), day.get(java.util.Calendar.MONTH), day.get(java.util.Calendar.DAY_OF_MONTH), picker.getHour(), picker.getMinute(), 0);
             if (start.getTimeInMillis() <= System.currentTimeMillis() || end.getTimeInMillis() <= start.getTimeInMillis()) {
@@ -192,7 +199,10 @@ public class SurveyListActivity extends AppCompatActivity {
             String startsAt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(start.getTime());
             String endsAt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(end.getTime());
             repo.createSlot(kost.id, startsAt, endsAt, new DataCallback<Boolean>() {
-                @Override public void onSuccess(Boolean ignored) { Toast.makeText(SurveyListActivity.this, "Slot survei ditambahkan", Toast.LENGTH_SHORT).show(); }
+                @Override public void onSuccess(Boolean ignored) {
+                    Toast.makeText(SurveyListActivity.this, "Slot survei ditambahkan", Toast.LENGTH_SHORT).show();
+                    showSlotsForKost(kost);
+                }
                 @Override public void onError(String message) { AppDialogHelper.showError(SurveyListActivity.this, "Slot Survei", message); }
             });
         });

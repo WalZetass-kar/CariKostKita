@@ -759,7 +759,7 @@ export function KostDetailView({
 
             {user && eligibleReview && (
               <form onSubmit={handleSubmitReview} className="rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 space-y-3">
-                <p className="text-xs font-extrabold text-[#261B19]">Tulis Ulasan Survei Anda</p>
+                <p className="text-xs font-extrabold text-[#261B19]">Tulis Ulasan Penghuni</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -787,7 +787,7 @@ export function KostDetailView({
                   rows={2}
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Bagikan pengalaman Anda setelah survei..."
+                  placeholder="Bagikan pengalaman Anda tinggal di kost ini..."
                   className="w-full rounded-xl border border-[#D8CEBF] bg-white p-3 text-sm focus:border-[#790F13] focus:outline-none"
                 />
                 <button
@@ -825,6 +825,25 @@ export function KostDetailView({
                     </div>
                     {rev.komentar && (
                       <p className="mt-2 text-sm text-[#5C4E4B] leading-relaxed">{rev.komentar}</p>
+                    )}
+                    {(rev.cleanliness_rating != null ||
+                      rev.safety_rating != null ||
+                      rev.accuracy_rating != null ||
+                      rev.owner_response_rating != null) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-[#5C4E4B]">
+                        {rev.cleanliness_rating != null && (
+                          <span className="rounded-md bg-[#FCFAF5] border border-[#E8E0D5] px-2 py-0.5">Kebersihan {rev.cleanliness_rating}/5</span>
+                        )}
+                        {rev.safety_rating != null && (
+                          <span className="rounded-md bg-[#FCFAF5] border border-[#E8E0D5] px-2 py-0.5">Keamanan {rev.safety_rating}/5</span>
+                        )}
+                        {rev.accuracy_rating != null && (
+                          <span className="rounded-md bg-[#FCFAF5] border border-[#E8E0D5] px-2 py-0.5">Foto {rev.accuracy_rating}/5</span>
+                        )}
+                        {rev.owner_response_rating != null && (
+                          <span className="rounded-md bg-[#FCFAF5] border border-[#E8E0D5] px-2 py-0.5">Respons {rev.owner_response_rating}/5</span>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

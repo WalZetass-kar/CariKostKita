@@ -32,7 +32,7 @@ const PRIVATE_PREFIXES = [
 ];
 
 function isPrivateRequest(relPath: string, method: string): boolean {
-  if (relPath.startsWith('api/v1/reviews') && method !== 'GET') return true;
+  if (relPath.startsWith('api/v1/reviews') && (method !== 'GET' || relPath.endsWith('/eligibility'))) return true;
   if (relPath.startsWith('api/v1/roommates') && method !== 'GET') return true;
   return PRIVATE_PREFIXES.some((prefix) => relPath === prefix || relPath.startsWith(`${prefix}/`));
 }

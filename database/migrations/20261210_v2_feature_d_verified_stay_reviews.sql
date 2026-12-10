@@ -1,6 +1,29 @@
 -- Feature D: additive verified-stay provenance and review sub-ratings.
 -- Existing review RPC and v1 columns remain unchanged.
 
+DO $$
+BEGIN
+    IF to_regprocedure('public.current_app_user_id()') IS NULL THEN
+        EXECUTE $fn$
+            CREATE FUNCTION public.current_app_user_id()
+            RETURNS BIGINT
+            LANGUAGE sql
+            STABLE
+            AS $inner$
+                SELECT COALESCE(
+                    NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'app_user_id', '')::bigint,
+                    CASE
+                        WHEN NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '') ~ '^[0-9]+$'
+                        THEN (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')::bigint
+                        ELSE NULL
+                    END
+                );
+            $inner$;
+        $fn$;
+    END IF;
+END;
+$$;
+
 ALTER TABLE public.reviews
     ADD COLUMN IF NOT EXISTS tenant_id BIGINT NULL REFERENCES public.tenants(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS is_verified_stay BOOLEAN NOT NULL DEFAULT FALSE,
@@ -85,7 +108,7 @@ BEGIN
       ON invoice.booking_id = booking.id AND invoice.status::text = 'LUNAS'
     WHERE booking.kost_id = p_kost_id
       AND booking.pencari_id = app_user_id
-      AND booking.status::text = 'LUNAS'
+      AND booking.status::text IN ('LUNAS', 'SELESAI')
     ORDER BY invoice.verified_at DESC NULLS LAST, booking.updated_at DESC NULLS LAST
     LIMIT 1;
     IF NOT FOUND THEN
@@ -102,7 +125,7 @@ BEGIN
     ) VALUES (
         p_kost_id, app_user_id, reviewer_name, p_rating, clean_comment, verified_tenant_id, TRUE,
         p_cleanliness_rating, p_safety_rating, p_accuracy_rating, p_owner_response_rating
-    ) ON CONFLICT ON CONSTRAINT reviews_one_per_kost_user DO UPDATE SET
+    ) ON CONFLICT (kost_id, user_id) DO UPDATE SET
         nama_user = EXCLUDED.nama_user, rating = EXCLUDED.rating, komentar = EXCLUDED.komentar,
         tenant_id = EXCLUDED.tenant_id, is_verified_stay = TRUE,
         cleanliness_rating = EXCLUDED.cleanliness_rating, safety_rating = EXCLUDED.safety_rating,
@@ -111,6 +134,11 @@ BEGIN
     RETURNING review.id, review.kost_id, review.nama_user, review.rating, review.komentar,
               review.created_at, review.is_verified_stay, review.cleanliness_rating,
               review.safety_rating, review.accuracy_rating, review.owner_response_rating;
+
+    UPDATE public.kosts
+    SET rating_avg = COALESCE((SELECT round(avg(r.rating)::numeric, 2) FROM public.reviews AS r WHERE r.kost_id = p_kost_id), 0),
+        rating_count = (SELECT count(*) FROM public.reviews AS r WHERE r.kost_id = p_kost_id)
+    WHERE public.kosts.id = p_kost_id;
 END;
 $$;
 

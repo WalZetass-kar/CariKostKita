@@ -88,7 +88,7 @@ def verified_stay_review_eligibility(
             .select("id")
             .eq("kost_id", kost_id)
             .eq("pencari_id", user_id)
-            .eq("status", "LUNAS")
+            .in_("status", ["LUNAS", "SELESAI"])
             .limit(1)
             .execute()
             .data
@@ -162,7 +162,16 @@ def list_public_reviews(
         raise _unavailable() from exc
     has_more = len(rows) > page_size
     trust = _owner_trust(db, kost_id)
-    enriched = [{**row, "is_verified_stay": bool(row.get("is_verified_stay")), "is_verified_resident": bool(row.get("is_verified_stay")), **trust} for row in rows[:page_size]]
+    enriched = [
+        {
+            **row,
+            "nama_user": row.get("nama_user") or "Penghuni Terverifikasi",
+            "is_verified_stay": bool(row.get("is_verified_stay")),
+            "is_verified_resident": bool(row.get("is_verified_stay")),
+            **trust,
+        }
+        for row in rows[:page_size]
+    ]
     return {
         "data": enriched,
         "pagination": {"page": page, "page_size": page_size, "has_more": has_more},

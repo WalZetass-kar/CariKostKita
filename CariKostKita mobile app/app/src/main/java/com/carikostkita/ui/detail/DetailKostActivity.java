@@ -1094,7 +1094,7 @@ public class DetailKostActivity extends AppCompatActivity {
                 }
                 if (list.isEmpty()) {
                     TextView empty = new TextView(DetailKostActivity.this);
-                    empty.setText("Belum ada ulasan. Ulasan hanya bisa ditulis oleh pencari yang sudah survei, jadi lebih bisa dipercaya.");
+                    empty.setText("Belum ada ulasan. Ulasan hanya bisa ditulis oleh penghuni dengan sewa terverifikasi.");
                     empty.setTextColor(ContextCompat.getColor(DetailKostActivity.this, R.color.text_secondary));
                     empty.setTextSize(13);
                     container.addView(empty);
