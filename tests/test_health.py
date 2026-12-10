@@ -2578,8 +2578,8 @@ def test_openapi_exposes_explicit_admin_auth_routes_only() -> None:
     assert paths["/api/v1/me/crash-reports"].keys() == {"post"}
     assert paths["/api/v1/admin/analytics/funnel"].keys() == {"get"}
     assert paths["/api/v1/me/profile"].keys() == {"get", "put", "patch"}
-    assert paths["/api/v1/me/owner-verification"].keys() == {"post"}
-    assert paths["/api/v1/me/owner-kosts"].keys() == {"get"}
+    assert paths["/api/v1/me/owner-verification"].keys() == {"get", "post"}
+    assert paths["/api/v1/me/owner-kosts"].keys() == {"get", "post"}
     assert paths["/api/v1/me/owner-kosts/{kost_id}/resubmit"].keys() == {"post"}
     assert paths["/api/v1/me/owner-kosts/{kost_id}/status"].keys() == {"patch"}
     assert paths["/api/v1/admin/kosts/{kost_id}/status"].keys() == {"patch"}
@@ -2592,7 +2592,7 @@ def test_openapi_exposes_explicit_admin_auth_routes_only() -> None:
     assert paths["/api/v1/admin/kosts"].keys() == {"get", "post"}
     assert paths["/api/v1/admin/kosts/{kost_id}"].keys() == {"get", "patch", "delete"}
     assert paths["/api/v1/admin/users"].keys() == {"get"}
-    assert paths["/api/v1/admin/users/{user_id}"].keys() == {"get", "patch"}
+    assert paths["/api/v1/admin/users/{user_id}"].keys() == {"get", "patch", "delete"}
     assert paths["/api/v1/admin/overview"].keys() == {"get"}
     assert paths["/api/v1/admin/ads"].keys() == {"get", "post"}
     assert paths["/api/v1/admin/ads/{ad_id}"].keys() == {"patch", "delete"}

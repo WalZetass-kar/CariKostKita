@@ -24,6 +24,23 @@ export default function PemilikPemesananPage() {
   const [checkingIn, setCheckingIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const loadSlotsForKost = useCallback(async (kostId: number | '') => {
+    if (!kostId) {
+      setSlots([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kostId}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const json = res.ok ? await res.json() : null;
+      setSlots(Array.isArray(json?.data) ? json.data : []);
+    } catch {
+      setSlots([]);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
@@ -31,7 +48,7 @@ export default function PemilikPemesananPage() {
         fetch('/api/bff/api/v1/bookings?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/invoices?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/surveys?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
-        fetch('/api/bff/api/v1/owner/kost?page_size=100', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
+        fetch('/api/bff/api/v1/me/owner-kosts?page_size=100', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
       ]);
       if (bRes?.ok) {
         const bj = await bRes.json();
@@ -49,13 +66,8 @@ export default function PemilikPemesananPage() {
         const kj = await kRes.json();
         const nextKosts = Array.isArray(kj?.data) ? kj.data : [];
         setOwnerKosts(nextKosts);
-        if (!slotKostId && nextKosts[0]?.id) setSlotKostId(Number(nextKosts[0].id));
-        const slotResults = await Promise.all(nextKosts.map(async (kost: { id: number }) => {
-          const res = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kost.id}`, { credentials: 'same-origin', cache: 'no-store' });
-          const json = res.ok ? await res.json() : null;
-          return Array.isArray(json?.data) ? json.data : [];
-        }));
-        setSlots(slotResults.flat());
+        const firstId = nextKosts[0]?.id ? Number(nextKosts[0].id) : '';
+        setSlotKostId((prev) => prev || firstId);
       }
     } finally {
       setLoading(false);
@@ -65,6 +77,10 @@ export default function PemilikPemesananPage() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    void loadSlotsForKost(slotKostId);
+  }, [slotKostId, loadSlotsForKost]);
 
   const decideBooking = async (bookingId: number, decision: 'DISETUJUI' | 'DITOLAK') => {
     try {
@@ -132,7 +148,7 @@ export default function PemilikPemesananPage() {
       });
       setSlotStart(''); setSlotEnd('');
       toast({ title: 'Slot survei ditambahkan', kind: 'success' });
-      await loadAll();
+      await loadSlotsForKost(slotKostId);
     } catch (err) {
       toast({ title: err instanceof ApiClientError ? err.message : 'Gagal menambahkan slot', kind: 'error' });
     } finally { setSubmittingSlot(false); }
@@ -141,7 +157,7 @@ export default function PemilikPemesananPage() {
   const setSlotActive = async (slot: SurveySlotItem, isActive: boolean) => {
     try {
       await bffFetch(`/api/bff/api/v1/surveys/slots/${slot.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: isActive }) });
-      await loadAll();
+      await loadSlotsForKost(slotKostId);
     } catch (err) { toast({ title: err instanceof ApiClientError ? err.message : 'Gagal memperbarui slot', kind: 'error' }); }
   };
 
