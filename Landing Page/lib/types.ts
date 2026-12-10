@@ -160,6 +160,21 @@ export interface SurveyItem {
   created_at?: string | null;
   nama_kost?: string | null;
   viewer_role?: 'seeker' | 'owner';
+  slot_id?: number | null;
+  qr_token?: string | null;
+  qr_issued_at?: string | null;
+  checked_in_at?: string | null;
+}
+
+export interface SurveySlotItem {
+  id: number;
+  owner_id: number;
+  kost_id: number;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface ChatThread {

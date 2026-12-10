@@ -362,6 +362,16 @@ migration `20261021_owner_favorite_count_fastapi.sql`.
 - `PATCH /api/v1/surveys/{survey_id}` — menerima transisi status; aturan participant dan transisi ditegakkan ulang oleh RLS/trigger.
 - `GET /api/v1/surveys/eligibility/{kost_id}` — cek kelayakan ulasan dari survei selesai tanpa mengekspos ID akun klien.
 
+### Feature F - slot and QR check-in
+
+- `GET /api/v1/surveys/slots?kost_id=...` — daftar slot aktif di masa depan untuk kost yang dapat diakses pemanggil.
+- `POST /api/v1/surveys/slots` — pemilik membuat slot dengan `kost_id`, `starts_at`, dan `ends_at`; kepemilikan kost diturunkan dari JWT.
+- `PATCH /api/v1/surveys/slots/{slot_id}` — pemilik mengaktifkan/menonaktifkan slotnya sendiri dengan `is_active`.
+- `POST /api/v1/surveys` juga menerima `slot_id` opsional. Saat diberikan, server mengambil jadwal dari slot; klien v1 tetap dapat mengirim `jadwal` tanpa slot.
+- `POST /api/v1/surveys/check-in` menerima `qr_token`. Hanya pemilik survei terkonfirmasi yang dapat memakai token sekali untuk menyetel `checked_in_at`.
+
+QR token dibuat server-side saat pemilik mengonfirmasi survei berbasis slot. `slot_id`, `qr_token`, `qr_issued_at`, dan `checked_in_at` bersifat additive/nullable sehingga respons dan data v1 tetap kompatibel.
+
 Migration `20261013_surveys_fastapi.sql` menambah kolom jadwal/catatan/alasan yang hilang pada schema produksi dan mengatur grants, pasangan peserta, blokir, serta transisi status. Pastikan semua klien pembaca survei telah memakai API sebelum migration diterapkan; migration identity bridge menutup akses tabel di antara tahap migration.
 
 ## Ulasan

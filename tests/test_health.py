@@ -2273,11 +2273,14 @@ def test_all_survey_endpoints_require_a_bearer_token() -> None:
     client = TestClient(app)
     responses = [
         client.get("/api/v1/surveys"),
+        client.get("/api/v1/surveys/slots", params={"kost_id": 301}),
+        client.post("/api/v1/surveys/slots", json={"kost_id": 301, "starts_at": "2030-01-01T10:00:00Z", "ends_at": "2030-01-01T11:00:00Z"}),
         client.post("/api/v1/surveys", json={"kost_id": 301, "jadwal": "2030-01-01T10:00:00Z"}),
         client.get("/api/v1/surveys/eligibility/301"),
         client.patch("/api/v1/surveys/701", json={"status": "DIBATALKAN"}),
+        client.post("/api/v1/surveys/check-in", json={"qr_token": "x" * 32}),
     ]
-    assert [response.status_code for response in responses] == [401, 401, 401, 401]
+    assert [response.status_code for response in responses] == [401, 401, 401, 401, 401, 401, 401]
 
 
 def test_review_submission_derives_identity_and_uses_privileged_fixed_rpc() -> None:
@@ -2610,8 +2613,11 @@ def test_openapi_exposes_explicit_admin_auth_routes_only() -> None:
     assert paths["/api/v1/public/owners/{owner_id}"].keys() == {"get"}
     assert paths["/api/v1/me/contacts/{user_id}"].keys() == {"get"}
     assert paths["/api/v1/surveys"].keys() == {"get", "post"}
+    assert paths["/api/v1/surveys/slots"].keys() == {"get", "post"}
+    assert paths["/api/v1/surveys/slots/{slot_id}"].keys() == {"patch"}
     assert paths["/api/v1/surveys/eligibility/{kost_id}"].keys() == {"get"}
     assert paths["/api/v1/surveys/{survey_id}"].keys() == {"patch"}
+    assert paths["/api/v1/surveys/check-in"].keys() == {"post"}
     assert paths["/api/v1/reviews/{kost_id}"].keys() == {"get", "put"}
 
 
