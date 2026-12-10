@@ -19,6 +19,19 @@ function extractErrorMessage(data: unknown, fallbackStatus: number): { message: 
     if (typeof detail === 'string' && detail.trim()) {
       return { message: detail, code: typeof obj.code === 'string' ? obj.code : undefined };
     }
+    if (Array.isArray(detail) && detail.length > 0) {
+      const messages = detail
+        .map((entry) => {
+          if (entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>).msg === 'string') {
+            return String((entry as Record<string, unknown>).msg).replace(/^Value error,\s*/i, '').trim();
+          }
+          return typeof entry === 'string' ? entry.trim() : '';
+        })
+        .filter(Boolean);
+      if (messages.length > 0) {
+        return { message: messages.join('; '), code: typeof obj.code === 'string' ? obj.code : undefined };
+      }
+    }
     if (detail && typeof detail === 'object') {
       const inner = detail as Record<string, unknown>;
       if (typeof inner.detail === 'string') {

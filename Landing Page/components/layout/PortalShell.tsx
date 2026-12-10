@@ -43,7 +43,7 @@ import { ConfirmModal } from '@/components/ui/Modal';
 interface NavSubEntry {
   href: string;
   label: string;
-  tabKey: 'profile' | 'stay' | 'owner';
+  tabKey: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -98,23 +98,33 @@ export function PortalShell({
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const [profilDropdownOpen, setProfilDropdownOpen] = useState(
-    Boolean(pathname?.startsWith('/app/profil'))
-  );
-  const [activeProfilTab, setActiveProfilTab] = useState<'profile' | 'stay' | 'owner'>('profile');
+  const [openDropdowns, setOpenDropdowns] = useState<Record<string, boolean>>(() => ({
+    '/app/profil': Boolean(pathname?.startsWith('/app/profil')),
+    '/pemilik/pemesanan': Boolean(pathname?.startsWith('/pemilik/pemesanan')),
+  }));
+  const [activeSubTab, setActiveSubTab] = useState<string>('');
 
   useEffect(() => {
-    if (pathname?.startsWith('/app/profil')) {
-      setProfilDropdownOpen(true);
-      if (typeof window !== 'undefined') {
-        const sp = new URLSearchParams(window.location.search);
-        const tabParam = sp.get('tab');
-        const upgParam = sp.get('upgrade');
-        if (upgParam === 'owner' || tabParam === 'owner') setActiveProfilTab('owner');
-        else if (tabParam === 'stay') setActiveProfilTab('stay');
-        else setActiveProfilTab('profile');
+    const syncFromLocation = () => {
+      if (typeof window === 'undefined') return;
+      const sp = new URLSearchParams(window.location.search);
+      const tabParam = sp.get('tab');
+      const upgParam = sp.get('upgrade');
+      if (pathname?.startsWith('/app/profil')) {
+        setOpenDropdowns((prev) => ({ ...prev, '/app/profil': true }));
+        if (upgParam === 'owner' || tabParam === 'owner') setActiveSubTab('owner');
+        else if (tabParam === 'stay') setActiveSubTab('stay');
+        else setActiveSubTab('profile');
+      } else if (pathname?.startsWith('/pemilik/pemesanan')) {
+        setOpenDropdowns((prev) => ({ ...prev, '/pemilik/pemesanan': true }));
+        if (tabParam === 'invoices') setActiveSubTab('invoices');
+        else if (tabParam === 'surveys') setActiveSubTab('surveys');
+        else setActiveSubTab('bookings');
       }
-    }
+    };
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
   }, [pathname]);
 
   const user = ctxUser || initialUser;
@@ -268,7 +278,16 @@ export function PortalShell({
     {
       title: 'Operasional & Akun',
       items: [
-        { href: '/pemilik/pemesanan', label: 'Pemesanan & Survei', icon: CalendarCheck },
+        {
+          href: '/pemilik/pemesanan',
+          label: 'Pemesanan & Survei',
+          icon: CalendarCheck,
+          children: [
+            { href: '/pemilik/pemesanan?tab=bookings', label: 'Booking Masuk', tabKey: 'bookings', icon: CalendarCheck },
+            { href: '/pemilik/pemesanan?tab=invoices', label: 'Verifikasi Tagihan', tabKey: 'invoices', icon: Receipt },
+            { href: '/pemilik/pemesanan?tab=surveys', label: 'Permintaan Survei', tabKey: 'surveys', icon: Compass },
+          ],
+        },
         { href: '/pemilik/pesan', label: 'Pesan Masuk', icon: MessageSquare, badge: unreadChats },
         { href: '/pemilik/profil', label: 'Profil Pemilik', icon: User },
         { href: '/pemilik/pengaturan', label: 'Pengaturan', icon: Settings },
@@ -573,12 +592,15 @@ export function PortalShell({
                     : pathname === item.href || pathname?.startsWith(`${item.href}/`);
 
                   if (item.children && item.children.length > 0) {
+                    const isDropdownOpen = Boolean(openDropdowns[item.href]);
                     return (
                       <div key={item.href} className="space-y-1">
                         <button
                           type="button"
-                          onClick={() => setProfilDropdownOpen((prev) => !prev)}
-                          aria-expanded={profilDropdownOpen}
+                          onClick={() =>
+                            setOpenDropdowns((prev) => ({ ...prev, [item.href]: !prev[item.href] }))
+                          }
+                          aria-expanded={isDropdownOpen}
                           className={`flex w-full items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-[13.5px] leading-5 font-semibold transition ${
                             isActive
                               ? 'bg-white/18 text-white font-bold'
@@ -591,22 +613,22 @@ export function PortalShell({
                           </span>
                           <ChevronDown
                             className={`h-3.5 w-3.5 shrink-0 text-[#E8C589] transition-transform duration-200 ${
-                              profilDropdownOpen ? 'rotate-180' : ''
+                              isDropdownOpen ? 'rotate-180' : ''
                             }`}
                           />
                         </button>
 
-                        {profilDropdownOpen && (
+                        {isDropdownOpen && (
                           <div className="ml-4 pl-2.5 border-l border-white/20 space-y-0.5">
                             {item.children.map((sub) => {
                               const SubIcon = sub.icon;
-                              const subActive = Boolean(isActive && activeProfilTab === sub.tabKey);
+                              const subActive = Boolean(isActive && activeSubTab === sub.tabKey);
                               return (
                                 <Link
                                   key={sub.href}
                                   href={sub.href}
                                   onClick={() => {
-                                    setActiveProfilTab(sub.tabKey);
+                                    setActiveSubTab(sub.tabKey);
                                     setSidebarOpen(false);
                                   }}
                                   className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] leading-4 font-semibold transition ${
