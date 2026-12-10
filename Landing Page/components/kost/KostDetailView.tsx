@@ -22,7 +22,7 @@ import {
   ThumbsUp,
   AlertCircle,
 } from 'lucide-react';
-import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem } from '@/lib/types';
+import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem, SurveySlotItem } from '@/lib/types';
 import {
   extractFacilityList,
   extractKostImages,
@@ -115,6 +115,9 @@ export function KostDetailView({
   });
   const [surveyNotes, setSurveyNotes] = useState('');
   const [submittingSurvey, setSubmittingSurvey] = useState(false);
+  const [surveySlots, setSurveySlots] = useState<SurveySlotItem[]>([]);
+  const [selectedSurveySlotId, setSelectedSurveySlotId] = useState<number | ''>('');
+  const [loadingSurveySlots, setLoadingSurveySlots] = useState(false);
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -280,14 +283,15 @@ export function KostDetailView({
     if (!user) return requireLoginRedirect('menjadwalkan survei');
     setSubmittingSurvey(true);
     try {
-      const iso = new Date(surveyDate).toISOString();
+      const payload: Record<string, unknown> = {
+        kost_id: kost.id,
+        catatan: surveyNotes.trim() || null,
+      };
+      if (selectedSurveySlotId) payload.slot_id = Number(selectedSurveySlotId);
+      else payload.jadwal = new Date(surveyDate).toISOString();
       await bffFetch('/api/bff/api/v1/surveys', {
         method: 'POST',
-        body: JSON.stringify({
-          kost_id: kost.id,
-          jadwal: iso,
-          catatan: surveyNotes.trim() || null,
-        }),
+        body: JSON.stringify(payload),
       });
       setSurveyModal(false);
       toast({
@@ -302,6 +306,23 @@ export function KostDetailView({
       });
     } finally {
       setSubmittingSurvey(false);
+    }
+  };
+
+  const openSurveyModal = async () => {
+    if (!user) return requireLoginRedirect('menjadwalkan survei');
+    setSurveyModal(true);
+    setLoadingSurveySlots(true);
+    try {
+      const response = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kost.id}`, {
+        credentials: 'same-origin', cache: 'no-store',
+      });
+      const json = response.ok ? await response.json() : null;
+      setSurveySlots(Array.isArray(json?.data) ? json.data : []);
+    } catch {
+      setSurveySlots([]);
+    } finally {
+      setLoadingSurveySlots(false);
     }
   };
 
@@ -871,7 +892,7 @@ export function KostDetailView({
 
               <button
                 type="button"
-                onClick={() => (user ? setSurveyModal(true) : requireLoginRedirect('menjadwalkan survei'))}
+                onClick={() => void openSurveyModal()}
                 className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#790F13] bg-[#FDF2F2] px-4 py-3 text-sm font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition"
               >
                 <Calendar className="h-4 w-4" />
@@ -1006,16 +1027,27 @@ export function KostDetailView({
         subtitle={displayName}
       >
         <form onSubmit={handleSubmitSurvey} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-[#5C4E4B] mb-1">Tanggal &amp; Jam Survei</label>
-            <input
-              type="datetime-local"
-              required
-              value={surveyDate}
-              onChange={(e) => setSurveyDate(e.target.value)}
-              className="w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 py-2.5 text-sm"
-            />
-          </div>
+          {loadingSurveySlots ? (
+            <p className="text-xs text-[#6A5D5A]">Memuat slot survei tersedia...</p>
+          ) : surveySlots.length > 0 ? (
+            <div>
+              <label className="block text-xs font-bold text-[#5C4E4B] mb-2">Pilih Slot Tersedia</label>
+              <div className="space-y-2">
+                {surveySlots.map((slot) => (
+                  <label key={slot.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] p-3 text-sm hover:border-[#790F13]">
+                    <input type="radio" name="survey-slot" required value={slot.id} checked={Number(selectedSurveySlotId) === slot.id} onChange={() => setSelectedSurveySlotId(slot.id)} />
+                    <span className="font-semibold text-[#261B19]">{formatDateId(slot.starts_at, true)} - {new Date(slot.ends_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-bold text-[#5C4E4B] mb-1">Tanggal &amp; Jam Survei</label>
+              <input type="datetime-local" required value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} className="w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 py-2.5 text-sm" />
+              <p className="mt-1.5 text-xs text-[#6A5D5A]">Pemilik belum menyediakan slot. Permintaan Anda tetap dapat dikonfirmasi seperti alur sebelumnya.</p>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-[#5C4E4B] mb-1">Catatan Tambahan</label>
             <textarea

@@ -1,12 +1,15 @@
 package com.carikostkita.ui.survey;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.provider.CalendarContract;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -23,6 +26,13 @@ import com.carikostkita.util.AppDialogHelper;
 import com.carikostkita.util.PageHeader;
 import com.carikostkita.util.SessionManager;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.gms.codeScanner.GmsBarcodeScanner;
+import com.google.android.gms.codeScanner.GmsBarcodeScannerOptions;
+import com.google.android.gms.codeScanner.GmsBarcodeScanning;
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -119,6 +129,7 @@ public class SurveyListActivity extends AppCompatActivity {
     private class Adapter extends RecyclerView.Adapter<Adapter.VH> {
         class VH extends RecyclerView.ViewHolder {
             final TextView kost, status, whenTv, meta;
+            final ImageView qr;
             final LinearLayout actions;
 
             VH(View v) {
@@ -127,6 +138,7 @@ public class SurveyListActivity extends AppCompatActivity {
                 status = v.findViewById(R.id.tv_survey_status);
                 whenTv = v.findViewById(R.id.tv_survey_when);
                 meta = v.findViewById(R.id.tv_survey_meta);
+                qr = v.findViewById(R.id.iv_survey_qr);
                 actions = v.findViewById(R.id.layout_survey_actions);
             }
         }
@@ -154,6 +166,13 @@ public class SurveyListActivity extends AppCompatActivity {
             if (s.alasan != null && !s.alasan.isEmpty()) meta.append(meta.length() > 0 ? "\n" : "").append("Alasan: ").append(s.alasan);
             h.meta.setText(meta.toString());
             h.meta.setVisibility(meta.length() == 0 ? View.GONE : View.VISIBLE);
+            if (!asOwner && SurveyRequest.DIKONFIRMASI.equals(s.status) && s.qrToken != null && !s.qrToken.isEmpty()) {
+                h.qr.setImageBitmap(createQrBitmap(s.qrToken));
+                h.qr.setVisibility(View.VISIBLE);
+            } else {
+                h.qr.setImageDrawable(null);
+                h.qr.setVisibility(View.GONE);
+            }
 
             h.actions.removeAllViews();
             if (asOwner && SurveyRequest.MENUNGGU.equals(s.status)) {
@@ -167,6 +186,9 @@ public class SurveyListActivity extends AppCompatActivity {
             } else if (asOwner && SurveyRequest.DIKONFIRMASI.equals(s.status)) {
                 addAction(h.actions, "Batalkan", false, v -> askReason(s, SurveyRequest.DITOLAK));
                 addAction(h.actions, "Kalender", false, v -> addToCalendar(s));
+                if (s.qrToken != null && !s.qrToken.isEmpty()) {
+                    addAction(h.actions, "Scan QR", false, v -> scanCheckIn());
+                }
                 addAction(h.actions, "Tandai selesai", true, v -> AppDialogHelper.showConfirm(
                         SurveyListActivity.this,
                         "Tandai Survei Selesai?",
@@ -191,6 +213,46 @@ public class SurveyListActivity extends AppCompatActivity {
         public int getItemCount() {
             return items.size();
         }
+    }
+
+    private Bitmap createQrBitmap(String token) {
+        try {
+            BitMatrix matrix = new MultiFormatWriter().encode(token, BarcodeFormat.QR_CODE, 160, 160);
+            Bitmap bitmap = Bitmap.createBitmap(160, 160, Bitmap.Config.RGB_565);
+            for (int x = 0; x < 160; x++) for (int y = 0; y < 160; y++) {
+                bitmap.setPixel(x, y, matrix.get(x, y) ? Color.BLACK : Color.WHITE);
+            }
+            return bitmap;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void scanCheckIn() {
+        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .enableAutoZoom()
+                .build();
+        GmsBarcodeScanner scanner = GmsBarcodeScanning.getClient(this, options);
+        scanner.startScan()
+                .addOnSuccessListener(barcode -> {
+                    String token = barcode.getRawValue();
+                    if (token == null || token.trim().isEmpty()) {
+                        Toast.makeText(this, "QR tidak memuat tiket survei", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    repo.checkIn(token.trim(), new DataCallback<Boolean>() {
+                        @Override public void onSuccess(Boolean ok) {
+                            Toast.makeText(SurveyListActivity.this, "Check-in survei berhasil", Toast.LENGTH_SHORT).show();
+                            load();
+                        }
+                        @Override public void onError(String message) {
+                            AppDialogHelper.showError(SurveyListActivity.this, "Check-In Gagal", message);
+                        }
+                    });
+                })
+                .addOnCanceledListener(() -> { })
+                .addOnFailureListener(error -> AppDialogHelper.showError(this, "Pemindai QR Tidak Tersedia", "Tidak dapat membuka pemindai QR. Coba lagi atau gunakan tiket web."));
     }
 
     private void askReason(SurveyRequest s, String status) {

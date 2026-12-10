@@ -28,7 +28,8 @@
     "motion": "^14.14.0",
     "next": "^15.1.12",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "react-qr-code": "^2.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

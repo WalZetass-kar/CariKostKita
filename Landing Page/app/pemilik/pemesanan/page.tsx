@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, CheckCircle2, XCircle, Receipt, Compass } from 'lucide-react';
-import type { BookingItem, InvoiceItem, SurveyItem } from '@/lib/types';
+import { CalendarCheck, CheckCircle2, XCircle, Receipt, Compass, QrCode } from 'lucide-react';
+import type { BookingItem, InvoiceItem, SurveyItem, SurveySlotItem } from '@/lib/types';
 import { formatDateId, formatRupiah } from '@/lib/slug';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { useToast } from '@/components/providers/AppProviders';
@@ -14,15 +14,24 @@ export default function PemilikPemesananPage() {
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [surveys, setSurveys] = useState<SurveyItem[]>([]);
+  const [ownerKosts, setOwnerKosts] = useState<{ id: number; name?: string; nama_kost?: string }[]>([]);
+  const [slots, setSlots] = useState<SurveySlotItem[]>([]);
+  const [slotKostId, setSlotKostId] = useState<number | ''>('');
+  const [slotStart, setSlotStart] = useState('');
+  const [slotEnd, setSlotEnd] = useState('');
+  const [checkInToken, setCheckInToken] = useState('');
+  const [submittingSlot, setSubmittingSlot] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, iRes, sRes] = await Promise.all([
+      const [bRes, iRes, sRes, kRes] = await Promise.all([
         fetch('/api/bff/api/v1/bookings?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/invoices?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/surveys?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
+        fetch('/api/bff/api/v1/owner/kost?page_size=100', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
       ]);
       if (bRes?.ok) {
         const bj = await bRes.json();
@@ -35,6 +44,18 @@ export default function PemilikPemesananPage() {
       if (sRes?.ok) {
         const sj = await sRes.json();
         setSurveys(Array.isArray(sj?.data) ? sj.data : []);
+      }
+      if (kRes?.ok) {
+        const kj = await kRes.json();
+        const nextKosts = Array.isArray(kj?.data) ? kj.data : [];
+        setOwnerKosts(nextKosts);
+        if (!slotKostId && nextKosts[0]?.id) setSlotKostId(Number(nextKosts[0].id));
+        const slotResults = await Promise.all(nextKosts.map(async (kost: { id: number }) => {
+          const res = await fetch(`/api/bff/api/v1/surveys/slots?kost_id=${kost.id}`, { credentials: 'same-origin', cache: 'no-store' });
+          const json = res.ok ? await res.json() : null;
+          return Array.isArray(json?.data) ? json.data : [];
+        }));
+        setSlots(slotResults.flat());
       }
     } finally {
       setLoading(false);
@@ -98,6 +119,42 @@ export default function PemilikPemesananPage() {
     } catch (err) {
       toast({ title: err instanceof ApiClientError ? err.message : 'Gagal update survei', kind: 'error' });
     }
+  };
+
+  const createSlot = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!slotKostId) return;
+    setSubmittingSlot(true);
+    try {
+      await bffFetch('/api/bff/api/v1/surveys/slots', {
+        method: 'POST',
+        body: JSON.stringify({ kost_id: Number(slotKostId), starts_at: new Date(slotStart).toISOString(), ends_at: new Date(slotEnd).toISOString() }),
+      });
+      setSlotStart(''); setSlotEnd('');
+      toast({ title: 'Slot survei ditambahkan', kind: 'success' });
+      await loadAll();
+    } catch (err) {
+      toast({ title: err instanceof ApiClientError ? err.message : 'Gagal menambahkan slot', kind: 'error' });
+    } finally { setSubmittingSlot(false); }
+  };
+
+  const setSlotActive = async (slot: SurveySlotItem, isActive: boolean) => {
+    try {
+      await bffFetch(`/api/bff/api/v1/surveys/slots/${slot.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: isActive }) });
+      await loadAll();
+    } catch (err) { toast({ title: err instanceof ApiClientError ? err.message : 'Gagal memperbarui slot', kind: 'error' }); }
+  };
+
+  const checkInSurvey = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setCheckingIn(true);
+    try {
+      await bffFetch('/api/bff/api/v1/surveys/check-in', { method: 'POST', body: JSON.stringify({ qr_token: checkInToken.trim() }) });
+      setCheckInToken('');
+      toast({ title: 'Kedatangan survei berhasil dicatat', kind: 'success' });
+      await loadAll();
+    } catch (err) { toast({ title: err instanceof ApiClientError ? err.message : 'Tiket survei tidak valid', kind: 'error' });
+    } finally { setCheckingIn(false); }
   };
 
   return (
@@ -241,10 +298,25 @@ export default function PemilikPemesananPage() {
             ))}
           </div>
         )
-      ) : surveys.length === 0 ? (
-        <EmptyState title="Belum Ada Jadwal Survei" description="Permintaan kunjungan survei dari calon penghuni akan tampil di sini." />
       ) : (
         <div className="space-y-4">
+          <section className="rounded-2xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 space-y-4">
+            <div className="flex items-center gap-2"><QrCode className="h-4 w-4 text-[#790F13]" /><h2 className="text-sm font-extrabold text-[#261B19]">Slot Survei &amp; Check-In</h2></div>
+            <form onSubmit={createSlot} className="grid gap-2 sm:grid-cols-4">
+              <select required value={slotKostId} onChange={(e) => setSlotKostId(Number(e.target.value))} className="rounded-xl border border-[#D8CEBF] bg-white px-3 py-2 text-xs">
+                <option value="">Pilih kost</option>{ownerKosts.map((kost) => <option key={kost.id} value={kost.id}>{kost.name || kost.nama_kost || `Kost #${kost.id}`}</option>)}
+              </select>
+              <input required type="datetime-local" value={slotStart} onChange={(e) => setSlotStart(e.target.value)} className="rounded-xl border border-[#D8CEBF] bg-white px-3 py-2 text-xs" aria-label="Mulai slot" />
+              <input required type="datetime-local" value={slotEnd} onChange={(e) => setSlotEnd(e.target.value)} className="rounded-xl border border-[#D8CEBF] bg-white px-3 py-2 text-xs" aria-label="Selesai slot" />
+              <button disabled={submittingSlot} className="rounded-xl bg-[#790F13] px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">Tambah Slot</button>
+            </form>
+            <div className="flex flex-wrap gap-2">{slots.map((slot) => <button key={slot.id} type="button" onClick={() => setSlotActive(slot, !slot.is_active)} className="rounded-lg border border-[#D8CEBF] bg-white px-3 py-2 text-xs text-[#261B19]">{formatDateId(slot.starts_at, true)} · {slot.is_active ? 'Aktif (nonaktifkan)' : 'Nonaktif (aktifkan)'}</button>)}</div>
+            <form onSubmit={checkInSurvey} className="flex flex-col gap-2 sm:flex-row">
+              <input required minLength={16} value={checkInToken} onChange={(e) => setCheckInToken(e.target.value)} placeholder="Tempel token dari tiket QR pencari" className="flex-1 rounded-xl border border-[#D8CEBF] bg-white px-3 py-2 text-xs" />
+              <button disabled={checkingIn} className="rounded-xl border border-[#790F13] px-3 py-2 text-xs font-extrabold text-[#790F13] disabled:opacity-50">Validasi Check-In</button>
+            </form>
+          </section>
+          {surveys.length === 0 && <EmptyState title="Belum Ada Jadwal Survei" description="Permintaan kunjungan survei dari calon penghuni akan tampil di sini." />}
           {surveys.map((sv) => (
             <div key={sv.id} className="rounded-2xl border border-[#E8E0D5] bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>

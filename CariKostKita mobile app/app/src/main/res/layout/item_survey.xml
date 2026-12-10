@@ -56,6 +56,14 @@
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
+        <ImageView
+            android:id="@+id/iv_survey_qr"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginTop="12dp"
+            android:contentDescription="Tiket QR check-in survei"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/layout_survey_actions"
             android:layout_width="match_parent"
