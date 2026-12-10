@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import QRCode from 'react-qr-code';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   User,
@@ -701,10 +702,12 @@ function AppProfilInner() {
                       </p>
                       <p className="text-xs text-[#5C4E4B]">Jadwal: {formatDateId(sv.jadwal, true)}</p>
                       {sv.status === 'DIKONFIRMASI' && sv.qr_token && (
-                        <div className="mt-2 rounded-lg border border-[#E8C589] bg-[#FFFBF1] px-2.5 py-2 text-xs text-[#261B19]">
+                        <div className="mt-2 rounded-lg border border-[#E8C589] bg-[#FFFBF1] p-3 text-xs text-[#261B19]">
                           <p className="font-extrabold text-[#790F13]">Tiket Check-In Survei</p>
-                          <p className="mt-1 break-all font-mono text-[10px]">{sv.qr_token}</p>
-                          <p className="mt-1 text-[10px] text-[#6A5D5A]">Tunjukkan token ini kepada pemilik saat tiba di lokasi.</p>
+                          <div className="mt-2 flex items-center gap-3">
+                            <div className="rounded bg-white p-1.5"><QRCode value={sv.qr_token} size={96} /></div>
+                            <div className="min-w-0"><p className="break-all font-mono text-[10px]">{sv.qr_token}</p><p className="mt-1 text-[10px] text-[#6A5D5A]">Tunjukkan QR ini kepada pemilik saat tiba di lokasi.</p></div>
+                          </div>
                         </div>
                       )}
                       {sv.checked_in_at && <p className="mt-1 text-xs font-bold text-emerald-700">Kedatangan tercatat: {formatDateId(sv.checked_in_at, true)}</p>}

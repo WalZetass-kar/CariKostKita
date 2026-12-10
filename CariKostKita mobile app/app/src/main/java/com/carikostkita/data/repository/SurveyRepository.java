@@ -5,6 +5,7 @@ import com.carikostkita.data.model.SurveyRequest;
 import com.carikostkita.data.remote.FastApiSurveyService;
 import com.carikostkita.data.remote.SupabaseClient;
 import com.carikostkita.data.remote.dto.SurveyCreateRequest;
+import com.carikostkita.data.remote.dto.SurveyCheckInRequest;
 import com.carikostkita.data.remote.dto.SurveyDto;
 import com.carikostkita.data.remote.dto.SurveyListResponse;
 import com.carikostkita.data.remote.dto.SurveyResponse;
@@ -90,6 +91,15 @@ public class SurveyRepository extends BaseRepository {
         });
     }
 
+    /** QR ticket is verified server-side against the authenticated owner. */
+    public void checkIn(String qrToken, DataCallback<Boolean> callback) {
+        async("checkInSurvey", callback, () -> {
+            Response<SurveyResponse> response = service.checkIn(bearer(), new SurveyCheckInRequest(qrToken)).execute();
+            SurveyResponse body = check("checkInSurvey", response);
+            return body != null && body.data != null;
+        });
+    }
+
     private static SurveyRequest map(SurveyDto dto) {
         SurveyRequest survey = new SurveyRequest();
         survey.id = dto.id;
@@ -101,6 +111,10 @@ public class SurveyRepository extends BaseRepository {
         survey.catatan = dto.catatan;
         survey.status = dto.status;
         survey.alasan = dto.alasan;
+        survey.slotId = dto.slotId;
+        survey.qrToken = dto.qrToken;
+        survey.qrIssuedAt = dto.qrIssuedAt;
+        survey.checkedInAt = dto.checkedInAt;
         survey.createdAt = dto.createdAt;
         return survey;
     }

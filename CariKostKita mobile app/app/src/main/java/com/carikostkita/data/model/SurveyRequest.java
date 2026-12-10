@@ -18,6 +18,10 @@ public class SurveyRequest {
     public String catatan;
     public String status;
     public String alasan;
+    public String slotId;
+    public String qrToken;
+    public String qrIssuedAt;
+    public String checkedInAt;
     public String createdAt;
 
     public String getStatusLabel() {

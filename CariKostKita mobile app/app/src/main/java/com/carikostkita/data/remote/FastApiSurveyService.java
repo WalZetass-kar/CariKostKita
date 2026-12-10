@@ -1,6 +1,7 @@
 package com.carikostkita.data.remote;
 
 import com.carikostkita.data.remote.dto.SurveyCreateRequest;
+import com.carikostkita.data.remote.dto.SurveyCheckInRequest;
 import com.carikostkita.data.remote.dto.SurveyEligibilityResponse;
 import com.carikostkita.data.remote.dto.SurveyListResponse;
 import com.carikostkita.data.remote.dto.SurveyResponse;
@@ -42,5 +43,11 @@ public interface FastApiSurveyService {
             @Header("Authorization") String bearerToken,
             @Path("surveyId") long surveyId,
             @Body SurveyStatusUpdateRequest body
+    );
+
+    @POST("api/v1/surveys/check-in")
+    Call<SurveyResponse> checkIn(
+            @Header("Authorization") String bearerToken,
+            @Body SurveyCheckInRequest body
     );
 }
