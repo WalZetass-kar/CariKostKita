@@ -107,4 +107,16 @@ public class KostDto {
 
     @SerializedName("top_facilities")
     public List<String> topFacilities;
+
+    @SerializedName("match_score")
+    public Double matchScore;
+
+    @SerializedName("campus_distance_km")
+    public Double campusDistanceKm;
+
+    @SerializedName("target_campus")
+    public String targetCampus;
+
+    @SerializedName("match_reasons")
+    public List<String> matchReasons;
 }

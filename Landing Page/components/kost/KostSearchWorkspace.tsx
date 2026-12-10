@@ -626,6 +626,14 @@ export function KostSearchWorkspace({
           </button>
 
           <Link
+            href="/rekomendasi"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E8C589] bg-[#FCFAF5] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#E8C589]/30 transition"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Rekomendasi Cerdas</span>
+          </Link>
+
+          <Link
             href="/app/asisten"
             className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#790F13]/30 bg-[#FDF2F2] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition"
           >

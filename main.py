@@ -64,6 +64,9 @@ from app.my_kost import router as my_kost_router
 from app.admin_transactions import router as admin_transactions_router
 from app.admin_moderation import router as admin_moderation_router
 from app.assistant import router as assistant_router
+from app.recommendations import router as recommendations_router
+from app.vouchers import router as vouchers_router
+from app.owner_ledger import router as owner_ledger_router
 
 logger = logging.getLogger("carikostkita_api")
 def create_app() -> FastAPI:
@@ -152,6 +155,9 @@ def create_app() -> FastAPI:
         admin_transactions_router,
         admin_moderation_router,
         assistant_router,
+        recommendations_router,
+        vouchers_router,
+        owner_ledger_router,
     ):
         application.include_router(r)
     _register_core_handlers(application)

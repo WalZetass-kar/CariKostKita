@@ -33,6 +33,8 @@ import {
   ChevronDown,
   Receipt,
   Sparkles,
+  Ticket,
+  Wallet,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
@@ -227,6 +229,7 @@ export function PortalShell({
         { href: '/app/cari', label: 'Cari Kost', icon: Search },
         { href: '/app/asisten', label: 'Asisten AI', icon: Sparkles },
         { href: '/app/favorit', label: 'Favorit', icon: Heart },
+        { href: '/app/waitlist', label: 'Waitlist Kamar', icon: Bell },
         { href: '/app/roommate', label: 'Cari Teman Sekamar', icon: Users },
       ],
     },
@@ -255,6 +258,7 @@ export function PortalShell({
       items: [
         { href: '/pemilik', label: 'Ringkasan', icon: Home },
         { href: '/pemilik/statistik', label: 'Statistik', icon: BarChart3 },
+        { href: '/pemilik/pembukuan', label: 'Pembukuan', icon: Wallet },
       ],
     },
     {
@@ -263,6 +267,7 @@ export function PortalShell({
         { href: '/pemilik/properti', label: 'Properti Saya', icon: Building2 },
         { href: '/pemilik/properti/tambah', label: 'Tambah Properti', icon: PlusCircle },
         { href: '/pemilik/kamar', label: 'Kelola Kamar', icon: BedDouble },
+        { href: '/pemilik/promo', label: 'Promo & Voucher', icon: Ticket },
       ],
     },
     {

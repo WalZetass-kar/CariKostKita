@@ -18,6 +18,7 @@ import {
   BedDouble,
   ChevronLeft,
   ChevronRight,
+  BellRing,
 } from 'lucide-react';
 import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem } from '@/lib/types';
 import {
@@ -87,6 +88,8 @@ export function KostDetailView({
     return () => window.clearTimeout(timer);
   }, [images.length, safeActivePhoto]);
   const [favorited, setFavorited] = useState(false);
+  const [waitlisted, setWaitlisted] = useState(false);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const [reviews, setReviews] = useState<ReviewItem[]>(initialReviews);
   const [eligibleReview, setEligibleReview] = useState(false);
@@ -102,6 +105,14 @@ export function KostDetailView({
   const [durationMonths, setDurationMonths] = useState(1);
   const [simMonths, setSimMonths] = useState<1 | 3 | 6 | 12>(1);
   const [bookingNotes, setBookingNotes] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherPreview, setVoucherPreview] = useState<{
+    code: string;
+    discount_amount: number;
+    final_amount: number;
+    message: string;
+  } | null>(null);
+  const [voucherChecking, setVoucherChecking] = useState(false);
   const [submittingBooking, setSubmittingBooking] = useState(false);
 
   const [surveyModal, setSurveyModal] = useState(false);
@@ -155,6 +166,13 @@ export function KostDetailView({
           const eJson = await eligRes.json();
           setEligibleReview(Boolean(eJson?.eligible));
         }
+        const wlRes = await fetch(`/api/bff/api/v1/waitlists/status/${kost.id}`, {
+          credentials: 'same-origin',
+        });
+        if (active && wlRes.ok) {
+          const wlJson = await wlRes.json();
+          setWaitlisted(Boolean(wlJson?.is_waiting));
+        }
       } catch {
         // Ignore
       }
@@ -182,6 +200,36 @@ export function KostDetailView({
     } catch {
       setFavorited(!next);
       toast({ title: 'Gagal mengubah favorit', kind: 'error' });
+    }
+  };
+
+  const handleToggleWaitlist = async () => {
+    if (!user) return requireLoginRedirect('mendaftar daftar tunggu kamar');
+    setWaitlistBusy(true);
+    try {
+      if (waitlisted) {
+        await bffFetch(`/api/bff/api/v1/waitlists/${kost.id}`, { method: 'DELETE' });
+        setWaitlisted(false);
+        toast({ title: 'Keluar dari daftar tunggu', kind: 'success' });
+      } else {
+        await bffFetch('/api/bff/api/v1/waitlists', {
+          method: 'POST',
+          body: JSON.stringify({ kost_id: kost.id }),
+        });
+        setWaitlisted(true);
+        toast({
+          title: 'Berhasil masuk daftar tunggu',
+          description: 'Kami akan mengirim notifikasi & email saat kamar tersedia.',
+          kind: 'success',
+        });
+      }
+    } catch (err) {
+      toast({
+        title: err instanceof ApiClientError ? err.message : 'Gagal memperbarui daftar tunggu',
+        kind: 'error',
+      });
+    } finally {
+      setWaitlistBusy(false);
     }
   };
 
@@ -224,6 +272,7 @@ export function KostDetailView({
           check_in_date: checkInDate,
           duration_months: Number(durationMonths),
           notes: bookingNotes.trim() || null,
+          voucher_code: voucherCode.trim() ? voucherCode.trim().toUpperCase() : null,
         }),
       });
       setBookingModal(false);
@@ -239,6 +288,46 @@ export function KostDetailView({
       });
     } finally {
       setSubmittingBooking(false);
+    }
+  };
+
+  const handleCheckVoucher = async () => {
+    if (!voucherCode.trim()) {
+      setVoucherPreview(null);
+      return;
+    }
+    setVoucherChecking(true);
+    try {
+      const deposit = Number((kost as { deposit?: number }).deposit || 0);
+      const baseAmount = Number(simUnitPrice || 0) + deposit;
+      const res = await fetch('/api/bff/api/v1/vouchers/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: voucherCode.trim().toUpperCase(),
+          kost_id: kost.id,
+          duration_months: Number(durationMonths),
+          base_amount: baseAmount,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setVoucherPreview(null);
+        toast({ title: json?.detail || 'Voucher tidak valid', kind: 'error' });
+        return;
+      }
+      setVoucherPreview({
+        code: String(json.code),
+        discount_amount: Number(json.discount_amount || 0),
+        final_amount: Number(json.final_amount || baseAmount),
+        message: String(json.message || 'Voucher valid'),
+      });
+      toast({ title: String(json.message || 'Voucher diterapkan'), kind: 'success' });
+    } catch {
+      setVoucherPreview(null);
+      toast({ title: 'Gagal memeriksa kode voucher', kind: 'error' });
+    } finally {
+      setVoucherChecking(false);
     }
   };
 
@@ -757,6 +846,27 @@ export function KostDetailView({
             )}
 
             <div className="space-y-2.5">
+              {(String(kost.status || '').toUpperCase() === 'PENUH' ||
+                Number(kost.kamar_tersedia ?? 1) <= 0) && (
+                <button
+                  type="button"
+                  disabled={waitlistBusy}
+                  onClick={handleToggleWaitlist}
+                  className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition disabled:opacity-60 ${
+                    waitlisted
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      : 'border-[#E8C589] bg-[#FCFAF5] text-[#790F13] hover:bg-[#E8C589]/30'
+                  }`}
+                >
+                  <BellRing className="h-4 w-4" />
+                  {waitlistBusy
+                    ? 'Memproses...'
+                    : waitlisted
+                      ? 'Terdaftar di Waitlist (Batalkan)'
+                      : 'Kabari Jika Tersedia'}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -882,6 +992,36 @@ export function KostDetailView({
                 className="w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 py-2.5 text-sm tabular-nums"
               />
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#5C4E4B] mb-1">
+              Kode Voucher Promo (Opsional)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={voucherCode}
+                onChange={(e) => {
+                  setVoucherCode(e.target.value.toUpperCase());
+                  setVoucherPreview(null);
+                }}
+                placeholder="Misal: MABA2026 atau TAHUNAN20"
+                className="flex-1 rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 py-2 text-sm uppercase"
+              />
+              <button
+                type="button"
+                disabled={voucherChecking || !voucherCode.trim()}
+                onClick={handleCheckVoucher}
+                className="rounded-xl border border-[#790F13] bg-[#FDF2F2] px-4 py-2 text-xs font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition disabled:opacity-50"
+              >
+                {voucherChecking ? 'Cek...' : 'Cek'}
+              </button>
+            </div>
+            {voucherPreview && (
+              <p className="mt-1.5 text-xs font-bold text-emerald-700">
+                {voucherPreview.message} · Total bayar awal: {formatRupiah(voucherPreview.final_amount)}
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold text-[#5C4E4B] mb-1">Catatan ke Pemilik</label>

@@ -5,8 +5,10 @@ import com.carikostkita.data.remote.dto.KostDetailResponse;
 import com.carikostkita.data.remote.dto.KostListResponse;
 import com.carikostkita.data.remote.dto.RoommateListResponse;
 import com.carikostkita.data.remote.dto.RoommateResponse;
+import com.google.gson.JsonObject;
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
@@ -59,4 +61,22 @@ public interface FastApiKostService {
 
     @POST("api/v1/roommates")
     Call<RoommateResponse> createRoommate(@Body RoommatePost post);
+
+    @POST("api/v1/recommendations/score")
+    Call<JsonObject> scoreRecommendations(@Body JsonObject payload);
+
+    @GET("api/v1/recommendations/compare")
+    Call<JsonObject> compareKosts(
+            @Query("ids") String ids,
+            @Query("campus") String campus
+    );
+
+    @POST("api/v1/waitlists")
+    Call<JsonObject> joinWaitlist(@Body JsonObject payload);
+
+    @GET("api/v1/waitlists/status/{kostId}")
+    Call<JsonObject> getWaitlistStatus(@Path("kostId") String kostId);
+
+    @DELETE("api/v1/waitlists/{kostId}")
+    Call<JsonObject> cancelWaitlist(@Path("kostId") String kostId);
 }

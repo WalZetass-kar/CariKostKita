@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import AuthenticatedContext, get_app_user_id, get_authenticated_context
 from app.owner_rooms import _sync_kost_counts
+from app.vouchers import evaluate_voucher, record_voucher_redemption
 
 logger = logging.getLogger("carikostkita_api.bookings")
 router = APIRouter(prefix="/api/v1", tags=["bookings"])
@@ -34,6 +35,7 @@ class BookingCreate(BaseModel):
     check_in_date: date
     duration_months: int = Field(default=1, ge=1, le=24)
     notes: str | None = Field(default=None, max_length=1500)
+    voucher_code: str | None = Field(default=None, max_length=40)
 
 
 class BookingDecision(BaseModel):
@@ -231,6 +233,18 @@ def create_booking(
             monthly_price = float(room["price"])
 
     total_amount = monthly_price + deposit_amount
+    applied_voucher: dict[str, Any] | None = None
+    if payload.voucher_code and payload.voucher_code.strip():
+        applied_voucher = evaluate_voucher(
+            context.database,
+            code=payload.voucher_code,
+            kost_id=payload.kost_id,
+            duration_months=payload.duration_months,
+            base_amount=total_amount,
+            user_id=user_id,
+        )
+        total_amount = float(applied_voucher["final_amount"])
+
     now_iso = _now_iso()
     record = {
         "kost_id": payload.kost_id,
@@ -247,10 +261,21 @@ def create_booking(
         "created_at": now_iso,
         "updated_at": now_iso,
     }
+    if applied_voucher is not None:
+        record["voucher_code"] = applied_voucher["code"]
+        record["discount_amount"] = applied_voucher["discount_amount"]
 
     try:
         res = context.database.table("bookings").insert(record).execute()
         created = res.data[0] if res.data else record
+        if applied_voucher is not None:
+            record_voucher_redemption(
+                context.database,
+                voucher=applied_voucher["voucher"],
+                user_id=user_id,
+                booking_id=created.get("id"),
+                discount_amount=float(applied_voucher["discount_amount"]),
+            )
         enriched = _enrich_rows(context.database, [created], user_id, include_invoices=True)
         return {"data": enriched[0], "message": "Pengajuan booking berhasil dikirim ke pemilik."}
     except Exception as exc:
