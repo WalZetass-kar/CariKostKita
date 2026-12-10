@@ -972,6 +972,49 @@ public class DetailKostActivity extends AppCompatActivity {
     }
 
     private void pickSurveySchedule(Kost kost) {
+        new com.carikostkita.data.repository.SurveyRepository(this).listSlots(kost.getId(),
+                new DataCallback<java.util.List<com.carikostkita.data.model.SurveySlot>>() {
+                    @Override public void onSuccess(java.util.List<com.carikostkita.data.model.SurveySlot> slots) {
+                        if (isFinishing()) return;
+                        if (slots != null && !slots.isEmpty()) showSurveySlotPicker(kost, slots);
+                        else pickManualSurveySchedule(kost);
+                    }
+                    @Override public void onError(String message) {
+                        if (!isFinishing()) pickManualSurveySchedule(kost);
+                    }
+                });
+    }
+
+    private void showSurveySlotPicker(Kost kost, java.util.List<com.carikostkita.data.model.SurveySlot> slots) {
+        String[] labels = new String[slots.size()];
+        for (int i = 0; i < slots.size(); i++) {
+            com.carikostkita.data.model.SurveySlot slot = slots.get(i);
+            labels[i] = formatJadwal(slot.startsAt) + " sampai " + formatJadwal(slot.endsAt);
+        }
+        final int[] selected = {0};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Pilih slot survei tersedia")
+                .setSingleChoiceItems(labels, 0, (dialog, which) -> selected[0] = which)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Lanjut", (dialog, which) -> {
+                    com.carikostkita.data.model.SurveySlot slot = slots.get(selected[0]);
+                    AppDialogHelper.showInput(this, "Catatan untuk pemilik", "Opsional. Slot: " + labels[selected[0]],
+                            "Contoh: saya datang berdua", "", "Ajukan Survei", note ->
+                                    new com.carikostkita.data.repository.SurveyRepository(this).requestSlot(kost.getId(), slot.id, note,
+                                            new DataCallback<com.carikostkita.data.model.SurveyRequest>() {
+                                                @Override public void onSuccess(com.carikostkita.data.model.SurveyRequest ignored) {
+                                                    AppDialogHelper.showSuccessDialog(DetailKostActivity.this, "Survei Diajukan", "Pemilik akan mengonfirmasi slot pilihanmu.");
+                                                    setupSurvey(kost);
+                                                }
+                                                @Override public void onError(String message) {
+                                                    AppDialogHelper.showError(DetailKostActivity.this, "Gagal Mengajukan Survei", message);
+                                                }
+                                            }));
+                }).show();
+    }
+
+    /** Legacy-compatible fallback for kost owners that have not configured slots. */
+    private void pickManualSurveySchedule(Kost kost) {
         long tomorrow = System.currentTimeMillis() + 86400000L;
         com.google.android.material.datepicker.CalendarConstraints constraints = new com.google.android.material.datepicker.CalendarConstraints.Builder()
                 .setValidator(com.google.android.material.datepicker.DateValidatorPointForward.from(tomorrow - 86400000L))
@@ -1045,7 +1088,10 @@ public class DetailKostActivity extends AppCompatActivity {
             public void onSuccess(java.util.List<com.carikostkita.data.model.Review> list) {
                 if (isFinishing()) return;
                 container.removeAllViews();
-                if (title != null && !list.isEmpty()) title.setText("Ulasan Penghuni (" + list.size() + ")");
+                if (title != null && !list.isEmpty()) {
+                    String trust = list.get(0).ownerTrustScore != null ? " · " + (list.get(0).ownerTrustLabel != null ? list.get(0).ownerTrustLabel : "Kepercayaan Pemilik") + " " + list.get(0).ownerTrustScore + "/100" : "";
+                    title.setText("Ulasan Penghuni (" + list.size() + ")" + trust);
+                }
                 if (list.isEmpty()) {
                     TextView empty = new TextView(DetailKostActivity.this);
                     empty.setText("Belum ada ulasan. Ulasan hanya bisa ditulis oleh pencari yang sudah survei, jadi lebih bisa dipercaya.");
@@ -1159,7 +1205,8 @@ public class DetailKostActivity extends AppCompatActivity {
 
     private void addReviewRow(android.widget.LinearLayout container, com.carikostkita.data.model.Review r) {
         View row = getLayoutInflater().inflate(R.layout.item_review, container, false);
-        ((TextView) row.findViewById(R.id.tv_review_name)).setText(r.namaUser != null ? r.namaUser : "Penghuni");
+        TextView reviewerName = row.findViewById(R.id.tv_review_name);
+        reviewerName.setText((r.namaUser != null ? r.namaUser : "Penghuni") + (r.isVerifiedStay ? " · Penghuni Terverifikasi" : ""));
         StringBuilder stars = new StringBuilder();
         for (int k = 0; k < 5; k++) stars.append(k < r.rating ? "★" : "☆");
         ((TextView) row.findViewById(R.id.tv_review_stars)).setText(stars.toString());
@@ -1245,6 +1292,10 @@ public class DetailKostActivity extends AppCompatActivity {
     private void showReviewDialog(Kost kost) {
         View view = getLayoutInflater().inflate(R.layout.dialog_write_review, null);
         android.widget.RatingBar bar = view.findViewById(R.id.rb_review);
+        android.widget.RatingBar cleanliness = view.findViewById(R.id.rb_review_cleanliness);
+        android.widget.RatingBar safety = view.findViewById(R.id.rb_review_safety);
+        android.widget.RatingBar accuracy = view.findViewById(R.id.rb_review_accuracy);
+        android.widget.RatingBar ownerResponse = view.findViewById(R.id.rb_review_owner_response);
         com.google.android.material.textfield.TextInputEditText et = view.findViewById(R.id.et_review);
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Ulasan untuk " + kost.getNamaKost())
@@ -1257,7 +1308,8 @@ public class DetailKostActivity extends AppCompatActivity {
                         return;
                     }
                     String text = et.getText() != null ? et.getText().toString().trim() : "";
-                    new com.carikostkita.data.repository.ReviewRepository(this).submit(kost.getId(), rating, text, new DataCallback<Boolean>() {
+                    new com.carikostkita.data.repository.ReviewRepository(this).submit(kost.getId(), rating, text,
+                            Math.round(cleanliness.getRating()), Math.round(safety.getRating()), Math.round(accuracy.getRating()), Math.round(ownerResponse.getRating()), new DataCallback<Boolean>() {
                         @Override
                         public void onSuccess(Boolean ok) {
                             Toast.makeText(DetailKostActivity.this, "Terima kasih atas ulasanmu", Toast.LENGTH_SHORT).show();

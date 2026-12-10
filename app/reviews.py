@@ -13,7 +13,10 @@ from app.supabase_client import get_database_client
 
 logger = logging.getLogger("carikostkita_api.reviews")
 router = APIRouter(prefix="/api/v1/reviews", tags=["reviews"])
-REVIEW_COLUMNS = "id,kost_id,nama_user,rating,komentar,created_at"
+REVIEW_COLUMNS = (
+    "id,kost_id,nama_user,rating,komentar,created_at,is_verified_stay,"
+    "cleanliness_rating,safety_rating,accuracy_rating,owner_response_rating"
+)
 
 
 class ReviewSubmit(BaseModel):
@@ -21,6 +24,10 @@ class ReviewSubmit(BaseModel):
 
     rating: int = Field(ge=1, le=5)
     komentar: str | None = Field(default=None, max_length=1000)
+    cleanliness_rating: int | None = Field(default=None, ge=1, le=5)
+    safety_rating: int | None = Field(default=None, ge=1, le=5)
+    accuracy_rating: int | None = Field(default=None, ge=1, le=5)
+    owner_response_rating: int | None = Field(default=None, ge=1, le=5)
 
 
 def _unavailable() -> HTTPException:
@@ -29,6 +36,67 @@ def _unavailable() -> HTTPException:
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail={"detail": "Review data is temporarily unavailable.", "code": "DATA_UNAVAILABLE"},
     )
+
+
+def _owner_trust(db: Any, kost_id: int) -> dict[str, int | str | None]:
+    """Return a public aggregate; no tenant/booking identity leaves the server."""
+    try:
+        kost_rows = db.table("kosts").select("owner_id").eq("id", kost_id).limit(1).execute().data or []
+        if not kost_rows or kost_rows[0].get("owner_id") is None:
+            return {"owner_trust_score": None, "owner_verified_review_count": 0, "owner_trust_label": None}
+        owner_id = kost_rows[0]["owner_id"]
+        owner_kosts = db.table("kosts").select("id").eq("owner_id", owner_id).execute().data or []
+        owner_kost_ids = [row.get("id") for row in owner_kosts if row.get("id") is not None]
+        if not owner_kost_ids:
+            return {"owner_trust_score": None, "owner_verified_review_count": 0, "owner_trust_label": None}
+        reviews = (
+            db.table("reviews")
+            .select("rating,cleanliness_rating,safety_rating,accuracy_rating,owner_response_rating")
+            .in_("kost_id", owner_kost_ids)
+            .eq("is_verified_stay", True)
+            .execute()
+            .data
+            or []
+        )
+        if not reviews:
+            return {"owner_trust_score": None, "owner_verified_review_count": 0, "owner_trust_label": None}
+        overall = sum(float(row.get("rating") or 0) for row in reviews) / len(reviews)
+        subs = [
+            float(row[key])
+            for row in reviews
+            for key in ("cleanliness_rating", "safety_rating", "accuracy_rating", "owner_response_rating")
+            if row.get(key) is not None
+        ]
+        sub_average = sum(subs) / len(subs) if subs else overall
+        score = round(((overall * 0.7) + (sub_average * 0.3)) * 20)
+        label = "Sangat Tepercaya" if score >= 85 else "Tepercaya" if score >= 70 else "Perlu Ditinjau"
+        return {"owner_trust_score": score, "owner_verified_review_count": len(reviews), "owner_trust_label": label}
+    except Exception:
+        return {"owner_trust_score": None, "owner_verified_review_count": 0, "owner_trust_label": None}
+
+
+@router.get("/{kost_id}/eligibility")
+def verified_stay_review_eligibility(
+    kost_id: int = Path(ge=1),
+    context: AuthenticatedContext = Depends(get_authenticated_context),
+) -> dict[str, bool]:
+    """Whether the caller has a paid stay, evaluated from trusted booking data."""
+    user_id = get_app_user_id(context)
+    try:
+        rows = (
+            context.database.table("bookings")
+            .select("id")
+            .eq("kost_id", kost_id)
+            .eq("pencari_id", user_id)
+            .eq("status", "LUNAS")
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:
+        raise _unavailable() from exc
+    return {"eligible": bool(rows)}
 
 
 @router.get("/{kost_id}")
@@ -93,10 +161,8 @@ def list_public_reviews(
     except Exception as exc:
         raise _unavailable() from exc
     has_more = len(rows) > page_size
-    enriched = [
-        {**row, "is_verified_resident": True}
-        for row in rows[:page_size]
-    ]
+    trust = _owner_trust(db, kost_id)
+    enriched = [{**row, "is_verified_stay": bool(row.get("is_verified_stay")), "is_verified_resident": bool(row.get("is_verified_stay")), **trust} for row in rows[:page_size]]
     return {
         "data": enriched,
         "pagination": {"page": page, "page_size": page_size, "has_more": has_more},
@@ -114,14 +180,20 @@ def submit_review(
     komentar = request.komentar.strip() if request.komentar else None
     try:
         result = context.database.rpc(
-            "submit_app_review",
-            {"p_kost_id": kost_id, "p_rating": request.rating, "p_komentar": komentar},
+            "submit_verified_stay_review",
+            {
+                "p_kost_id": kost_id, "p_rating": request.rating, "p_komentar": komentar,
+                "p_cleanliness_rating": request.cleanliness_rating,
+                "p_safety_rating": request.safety_rating,
+                "p_accuracy_rating": request.accuracy_rating,
+                "p_owner_response_rating": request.owner_response_rating,
+            },
         ).execute()
         rows = result.data or []
     except Exception as exc:
         code = getattr(exc, "code", None)
         if code == "42501":
-            raise HTTPException(status_code=403, detail="A completed survey is required to review this kost.") from exc
+            raise HTTPException(status_code=403, detail="A paid verified stay is required to review this kost.") from exc
         if code == "P0002":
             raise HTTPException(status_code=404, detail="Kost not found or unavailable.") from exc
         raise _unavailable() from exc
@@ -131,4 +203,4 @@ def submit_review(
         row = rows[0]
     else:
         raise _unavailable()
-    return {"data": row}
+    return {"data": {**row, **_owner_trust(context.database, kost_id)}}

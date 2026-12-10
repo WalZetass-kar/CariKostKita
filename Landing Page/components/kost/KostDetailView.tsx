@@ -120,6 +120,10 @@ export function KostDetailView({
   const [loadingSurveySlots, setLoadingSurveySlots] = useState(false);
 
   const [reviewRating, setReviewRating] = useState(5);
+  const [reviewCleanliness, setReviewCleanliness] = useState(5);
+  const [reviewSafety, setReviewSafety] = useState(5);
+  const [reviewAccuracy, setReviewAccuracy] = useState(5);
+  const [reviewResponse, setReviewResponse] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<{
@@ -186,7 +190,7 @@ export function KostDetailView({
         // Not favorited
       }
       try {
-        const eligRes = await fetch(`/api/bff/api/v1/surveys/eligibility/${kost.id}`, { credentials: 'same-origin' });
+        const eligRes = await fetch(`/api/bff/api/v1/reviews/${kost.id}/eligibility`, { credentials: 'same-origin' });
         if (active && eligRes.ok) {
           const eJson = await eligRes.json();
           setEligibleReview(Boolean(eJson?.eligible));
@@ -336,6 +340,10 @@ export function KostDetailView({
         body: JSON.stringify({
           rating: reviewRating,
           komentar: reviewComment.trim() || null,
+          cleanliness_rating: reviewCleanliness,
+          safety_rating: reviewSafety,
+          accuracy_rating: reviewAccuracy,
+          owner_response_rating: reviewResponse,
         }),
       });
       if (res?.data) {
@@ -683,7 +691,8 @@ export function KostDetailView({
           {/* Reviews */}
           <section className="rounded-2xl border border-[#E8E0D5] bg-white p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-[#261B19]">Ulasan Penghuni</h2>
+              <div><h2 className="text-lg font-extrabold text-[#261B19]">Ulasan Penghuni</h2>
+              {reviews[0]?.owner_trust_score != null && <p className="mt-1 text-xs font-bold text-emerald-700">Pemilik {reviews[0].owner_trust_label}: {reviews[0].owner_trust_score}/100 dari {reviews[0].owner_verified_review_count} ulasan terverifikasi</p>}</div>
               <span className="text-xs font-bold text-[#6A5D5A]">{reviews.length} ulasan</span>
             </div>
 
@@ -768,6 +777,12 @@ export function KostDetailView({
                     </button>
                   ))}
                 </div>
+                <div className="grid grid-cols-2 gap-2 text-xs text-[#5C4E4B]">
+                  {[
+                    ['Kebersihan', reviewCleanliness, setReviewCleanliness], ['Keamanan', reviewSafety, setReviewSafety],
+                    ['Kesesuaian foto', reviewAccuracy, setReviewAccuracy], ['Respons pemilik', reviewResponse, setReviewResponse],
+                  ].map(([label, value, setter]) => <label key={String(label)} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5">{String(label)}<select value={Number(value)} onChange={(e) => (setter as React.Dispatch<React.SetStateAction<number>>)(Number(e.target.value))} className="rounded border border-[#D8CEBF] px-1 py-0.5">{[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>)}
+                </div>
                 <textarea
                   rows={2}
                   value={reviewComment}
@@ -797,6 +812,7 @@ export function KostDetailView({
                       </p>
                       <span className="text-xs text-[#6A5D5A]">{formatDateId(rev.created_at)}</span>
                     </div>
+                    {rev.is_verified_stay && <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">Penghuni Terverifikasi</span>}
                     <div className="mt-1 flex items-center gap-1">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star

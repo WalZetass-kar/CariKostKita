@@ -101,6 +101,14 @@ export interface ReviewItem {
   komentar?: string | null;
   created_at?: string | null;
   is_verified_resident?: boolean;
+  is_verified_stay?: boolean;
+  cleanliness_rating?: number | null;
+  safety_rating?: number | null;
+  accuracy_rating?: number | null;
+  owner_response_rating?: number | null;
+  owner_trust_score?: number | null;
+  owner_verified_review_count?: number | null;
+  owner_trust_label?: string | null;
 }
 
 export interface InvoiceItem {

@@ -3,7 +3,6 @@ package com.carikostkita.data.repository;
 import android.content.Context;
 import com.carikostkita.data.model.Review;
 import com.carikostkita.data.remote.FastApiReviewService;
-import com.carikostkita.data.remote.FastApiSurveyService;
 import com.carikostkita.data.remote.SupabaseClient;
 import com.carikostkita.data.remote.dto.ReviewDto;
 import com.carikostkita.data.remote.dto.ReviewListResponse;
@@ -19,12 +18,10 @@ import retrofit2.Response;
 public class ReviewRepository extends BaseRepository {
 
     private final FastApiReviewService reviewService;
-    private final FastApiSurveyService surveyService;
 
     public ReviewRepository(Context context) {
         super(context);
         reviewService = SupabaseClient.getInstance().createReviewService();
-        surveyService = SupabaseClient.getInstance().createSurveyService();
     }
 
     private String bearer() throws IOException {
@@ -61,17 +58,21 @@ public class ReviewRepository extends BaseRepository {
     public void canReview(String kostId, DataCallback<Boolean> callback) {
         async("canReview", callback, () -> {
             if (!session.isLoggedIn()) return false;
-            Response<SurveyEligibilityResponse> response = surveyService
-                    .reviewEligibility(bearer(), numericId(kostId)).execute();
+            Response<SurveyEligibilityResponse> response = reviewService
+                    .verifiedStayEligibility(bearer(), numericId(kostId)).execute();
             SurveyEligibilityResponse body = check("canReview", response);
             return body != null && body.eligible;
         });
     }
 
     public void submit(String kostId, int rating, String komentar, DataCallback<Boolean> callback) {
+        submit(kostId, rating, komentar, 5, 5, 5, 5, callback);
+    }
+
+    public void submit(String kostId, int rating, String komentar, int cleanliness, int safety, int accuracy, int ownerResponse, DataCallback<Boolean> callback) {
         async("submitReview", callback, () -> {
             Response<ReviewResponse> response = reviewService.submit(
-                    bearer(), numericId(kostId), new ReviewSubmitRequest(rating, komentar)
+                    bearer(), numericId(kostId), new ReviewSubmitRequest(rating, komentar, cleanliness, safety, accuracy, ownerResponse)
             ).execute();
             ReviewResponse body = check("submitReview", response);
             return body != null && body.data != null;
@@ -86,6 +87,14 @@ public class ReviewRepository extends BaseRepository {
         review.rating = dto.rating;
         review.komentar = dto.komentar;
         review.createdAt = dto.createdAt;
+        review.isVerifiedStay = dto.isVerifiedStay;
+        review.isVerifiedResident = dto.isVerifiedResident || dto.isVerifiedStay;
+        review.cleanlinessRating = dto.cleanlinessRating;
+        review.safetyRating = dto.safetyRating;
+        review.accuracyRating = dto.accuracyRating;
+        review.ownerResponseRating = dto.ownerResponseRating;
+        review.ownerTrustScore = dto.ownerTrustScore;
+        review.ownerTrustLabel = dto.ownerTrustLabel;
         return review;
     }
 }

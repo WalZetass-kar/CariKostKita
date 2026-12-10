@@ -2303,8 +2303,10 @@ def test_review_submission_derives_identity_and_uses_privileged_fixed_rpc() -> N
         review_routes.ReviewSubmit(rating=5, komentar="  Nyaman  "), 301, context,
     )
     assert result["data"]["rating"] == 5
-    assert calls == [("submit_app_review", {
+    assert calls == [("submit_verified_stay_review", {
         "p_kost_id": 301, "p_rating": 5, "p_komentar": "Nyaman",
+        "p_cleanliness_rating": None, "p_safety_rating": None,
+        "p_accuracy_rating": None, "p_owner_response_rating": None,
     })]
     with pytest.raises(ValidationError):
         review_routes.ReviewSubmit.model_validate({"rating": 5, "user_id": 999, "nama_user": "spoof"})
@@ -2619,6 +2621,7 @@ def test_openapi_exposes_explicit_admin_auth_routes_only() -> None:
     assert paths["/api/v1/surveys/{survey_id}"].keys() == {"patch"}
     assert paths["/api/v1/surveys/check-in"].keys() == {"post"}
     assert paths["/api/v1/reviews/{kost_id}"].keys() == {"get", "put"}
+    assert paths["/api/v1/reviews/{kost_id}/eligibility"].keys() == {"get"}
 
 
 def test_owner_verification_unverified_default_persists_and_syncs_to_admin_and_profile() -> None:

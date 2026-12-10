@@ -379,6 +379,12 @@ Migration `20261013_surveys_fastapi.sql` menambah kolom jadwal/catatan/alasan ya
 - `GET /api/v1/reviews/{kost_id}` — menampilkan rating dan komentar saja untuk kost yang approved/aktif.
 - `PUT /api/v1/reviews/{kost_id}` — upsert rating 1–5 dan komentar opsional; perlu bearer token dan survei selesai. ID pengguna serta nama tampilan diambil server-side.
 
+### Feature D - verified stay review
+
+- `GET /api/v1/reviews/{kost_id}/eligibility` mengecek booking `LUNAS` milik caller; ID pengguna selalu berasal dari token.
+- `PUT /api/v1/reviews/{kost_id}` menerima sub-rating opsional `cleanliness_rating`, `safety_rating`, `accuracy_rating`, dan `owner_response_rating` (1-5). Server menentukan `tenant_id` dan `is_verified_stay`, bukan klien.
+- Respons publik dapat memuat badge verified stay dan agregat `owner_trust_score` tanpa mengekspos booking, invoice, tenant, atau `user_id`.
+
 Mutation dilakukan melalui RPC `submit_app_review`; tabel tidak memberi klien akses langsung untuk INSERT/UPDATE, dan output tidak mengandung `user_id`. Migration `20261014_reviews_fastapi.sql` menambahkan kolom display yang belum ada dan trigger agregat rating.
 
 ## Storage
