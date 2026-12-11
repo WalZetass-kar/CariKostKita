@@ -102,8 +102,8 @@ export function PublicNavbar({
 
   const headerClass =
     variant === 'floating'
-      ? 'sticky top-0 lg:fixed lg:inset-x-0 lg:top-3 z-50 lg:px-4 transition-all'
-      : 'sticky top-0 z-50 bg-[#FCFAF5] border-b border-[#E8E0D5] shadow-[0_4px_16px_rgba(41,4,6,0.06)] transition-all';
+      ? 'sticky top-0 lg:fixed lg:inset-x-0 lg:top-3 z-50 lg:px-4 transition-all print:hidden'
+      : 'sticky top-0 z-50 bg-[#FCFAF5] border-b border-[#E8E0D5] shadow-[0_4px_16px_rgba(41,4,6,0.06)] transition-all print:hidden';
 
   const innerWrapClass =
     variant === 'floating'

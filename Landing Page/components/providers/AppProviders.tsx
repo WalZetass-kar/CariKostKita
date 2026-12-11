@@ -153,7 +153,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {/* Toast Stack: compact floating top pill on mobile so bottom nav/cards are never covered; bottom-right on desktop */}
         <div
           aria-live="polite"
-          className="fixed top-16 inset-x-0 px-3 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:px-0 z-[90] flex flex-col items-center sm:items-end gap-2 pointer-events-none"
+          className="fixed top-16 inset-x-0 px-3 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:px-0 z-[90] flex flex-col items-center sm:items-end gap-2 pointer-events-none print:hidden"
         >
           {toasts.map((item, idx) => {
             const isLatest = idx === toasts.length - 1;
@@ -202,7 +202,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
         {/* Non-intrusive PWA Install Prompt */}
         {installEvent && !dismissInstall && (
-          <div className="fixed bottom-20 left-3 right-3 sm:right-auto sm:bottom-4 sm:left-4 z-[85] sm:max-w-xs rounded-xl border border-[#F0CECE] bg-white p-3.5 shadow-lg flex items-center gap-3">
+          <div className="fixed bottom-20 left-3 right-3 sm:right-auto sm:bottom-4 sm:left-4 z-[85] sm:max-w-xs rounded-xl border border-[#F0CECE] bg-white p-3.5 shadow-lg flex items-center gap-3 print:hidden">
             <img src="/icon.png" alt="CariKostKita" className="h-10 w-10 rounded-lg object-cover shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-extrabold text-[#261B19]">Pasang Aplikasi CariKostKita</p>

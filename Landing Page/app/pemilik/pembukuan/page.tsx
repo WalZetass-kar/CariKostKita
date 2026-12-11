@@ -541,149 +541,148 @@ export default function PemilikPembukuanPage() {
           </div>
 
           {/* ===============================================================
-              DEDICATED A4 FORMAL PDF / PRINT REPORT
+              DEDICATED A4 FORMAL PDF / PRINT REPORT (MONOCHROME POLOS)
              =============================================================== */}
-          <section className="hidden print:block text-[#261B19] space-y-5">
+          <section className="hidden print:block bg-white text-black space-y-6">
             {/* Kop Laporan */}
-            <header className="border-b-2 border-[#790F13] pb-4 flex items-start justify-between gap-4">
+            <header className="border-b-2 border-black pb-3 flex items-end justify-between gap-6">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#790F13] text-xs font-extrabold text-white">
-                    CK
-                  </span>
-                  <span className="text-base font-extrabold tracking-tight text-[#790F13]">
-                    CariKostKita
-                  </span>
-                </div>
-                <h2 className="text-lg font-extrabold uppercase tracking-wide text-[#261B19] pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-black">
+                  CariKostKita
+                </p>
+                <h2 className="text-base font-bold uppercase tracking-wide text-black">
                   Laporan Pembukuan Keuangan Properti
                 </h2>
-                <p className="text-xs text-[#5C4E4B]">
-                  Ringkasan arus kas pemasukan sewa, tunggakan aktif, dan biaya operasional properti kost.
+                <p className="text-[11px] text-black">
+                  Ringkasan pemasukan sewa, tunggakan aktif, dan rincian biaya operasional.
                 </p>
               </div>
 
-              <div className="text-right text-[11px] text-[#5C4E4B] space-y-0.5 shrink-0">
-                <p>
-                  <span className="font-bold text-[#261B19]">Pemilik:</span>{' '}
-                  {user?.nama || 'Pemilik Kost'}
-                </p>
-                <p>
-                  <span className="font-bold text-[#261B19]">Properti:</span>{' '}
-                  {selectedKostLabel}
-                </p>
-                <p>
-                  <span className="font-bold text-[#261B19]">Periode:</span>{' '}
-                  {periodLabel}
-                </p>
-                <p>
-                  <span className="font-bold text-[#261B19]">Dicetak:</span>{' '}
-                  {new Date().toLocaleDateString('id-ID', {
-                    day: '2-digit',
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                </p>
-              </div>
+              <table className="text-[11px] text-black border-collapse shrink-0">
+                <tbody>
+                  <tr>
+                    <td className="pr-3 py-0.5 font-semibold">Pemilik</td>
+                    <td className="py-0.5">: {user?.nama || 'Pemilik Kost'}</td>
+                  </tr>
+                  <tr>
+                    <td className="pr-3 py-0.5 font-semibold">Properti</td>
+                    <td className="py-0.5">: {selectedKostLabel}</td>
+                  </tr>
+                  <tr>
+                    <td className="pr-3 py-0.5 font-semibold">Periode</td>
+                    <td className="py-0.5">: {periodLabel}</td>
+                  </tr>
+                  <tr>
+                    <td className="pr-3 py-0.5 font-semibold">Tanggal Cetak</td>
+                    <td className="py-0.5">
+                      :{' '}
+                      {new Date().toLocaleDateString('id-ID', {
+                        day: '2-digit',
+                        month: 'long',
+                        year: 'numeric',
+                      })}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </header>
 
-            {/* Ringkasan Eksekutif */}
+            {/* 1. Ringkasan Eksekutif */}
             <div className="print-avoid-break space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
-                1. Ringkasan Eksekutif Arus Kas
+              <h3 className="text-xs font-bold uppercase tracking-wider text-black">
+                1. Ringkasan Arus Kas
               </h3>
-              <div className="grid grid-cols-4 gap-3">
-                <div className="rounded-lg border border-[#D8CEBF] bg-[#FCFAF5] p-3">
-                  <p className="text-[10px] font-bold uppercase text-[#5C4E4B]">Pemasukan Lunas</p>
-                  <p className="mt-1 text-sm font-extrabold text-emerald-800 tabular-nums">
-                    {formatLedgerRupiah(summary?.total_income || 0)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#D8CEBF] bg-[#FCFAF5] p-3">
-                  <p className="text-[10px] font-bold uppercase text-[#5C4E4B]">Tunggakan Aktif</p>
-                  <p className="mt-1 text-sm font-extrabold text-amber-800 tabular-nums">
-                    {formatLedgerRupiah(summary?.total_arrears || 0)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#D8CEBF] bg-[#FCFAF5] p-3">
-                  <p className="text-[10px] font-bold uppercase text-[#5C4E4B]">Total Pengeluaran</p>
-                  <p className="mt-1 text-sm font-extrabold text-red-800 tabular-nums">
-                    {formatLedgerRupiah(summary?.total_expenses || 0)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#790F13]/40 bg-[#FDF2F2] p-3">
-                  <p className="text-[10px] font-bold uppercase text-[#790F13]">
-                    Laba Bersih ({summary?.occupancy_rate_pct ?? 0}% Okupansi)
-                  </p>
-                  <p className="mt-1 text-sm font-extrabold text-[#790F13] tabular-nums">
-                    {formatLedgerRupiah(summary?.net_profit || 0)}
-                  </p>
-                </div>
-              </div>
-              <p className="text-[11px] text-[#5C4E4B]">
-                Total kamar terisi:{' '}
-                <strong className="text-[#261B19]">
-                  {summary?.occupied_rooms ?? 0} dari {summary?.total_rooms ?? 0} kamar
-                </strong>{' '}
-                ({summary?.occupancy_rate_pct ?? 0}% tingkat hunian).
+              <table className="w-full border border-black text-[11px] bg-white text-black">
+                <tbody>
+                  <tr>
+                    <td className="w-1/4 border border-black p-2.5 align-top">
+                      <p className="text-[10px] uppercase tracking-wide">Pemasukan Lunas</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums">
+                        {formatLedgerRupiah(summary?.total_income || 0)}
+                      </p>
+                    </td>
+                    <td className="w-1/4 border border-black p-2.5 align-top">
+                      <p className="text-[10px] uppercase tracking-wide">Tunggakan Aktif</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums">
+                        {formatLedgerRupiah(summary?.total_arrears || 0)}
+                      </p>
+                    </td>
+                    <td className="w-1/4 border border-black p-2.5 align-top">
+                      <p className="text-[10px] uppercase tracking-wide">Total Pengeluaran</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums">
+                        {formatLedgerRupiah(summary?.total_expenses || 0)}
+                      </p>
+                    </td>
+                    <td className="w-1/4 border border-black p-2.5 align-top">
+                      <p className="text-[10px] uppercase tracking-wide">Laba Bersih</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums">
+                        {formatLedgerRupiah(summary?.net_profit || 0)}
+                      </p>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="text-[11px] text-black">
+                Tingkat hunian: <strong>{summary?.occupied_rooms ?? 0}</strong> dari{' '}
+                <strong>{summary?.total_rooms ?? 0}</strong> kamar terisi ({summary?.occupancy_rate_pct ?? 0}%).
               </p>
             </div>
 
-            {/* Rincian Per Properti */}
+            {/* 2. Rincian Kinerja Per Properti */}
             {summary && summary.per_kost_breakdown.length > 0 && (
               <div className="print-avoid-break space-y-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-black">
                   2. Rincian Kinerja Per Properti
                 </h3>
-                <table className="w-full border border-[#D8CEBF] text-[11px]">
-                  <thead className="bg-[#790F13] text-white">
-                    <tr>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-left font-bold">Properti Kost</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-center font-bold">Okupansi</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-right font-bold">Pemasukan</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-right font-bold">Tunggakan</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-right font-bold">Pengeluaran</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-right font-bold">Laba Bersih</th>
+                <table className="w-full border border-black text-[11px] bg-white text-black">
+                  <thead>
+                    <tr className="border-b-2 border-black bg-white text-black">
+                      <th className="border border-black px-2.5 py-2 text-left font-bold">Properti Kost</th>
+                      <th className="border border-black px-2.5 py-2 text-center font-bold">Okupansi</th>
+                      <th className="border border-black px-2.5 py-2 text-right font-bold">Pemasukan</th>
+                      <th className="border border-black px-2.5 py-2 text-right font-bold">Tunggakan</th>
+                      <th className="border border-black px-2.5 py-2 text-right font-bold">Pengeluaran</th>
+                      <th className="border border-black px-2.5 py-2 text-right font-bold">Laba Bersih</th>
                     </tr>
                   </thead>
                   <tbody>
                     {summary.per_kost_breakdown.map((row) => (
-                      <tr key={row.kost_id} className="even:bg-[#FCFAF5]">
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 font-bold">{row.kost_name}</td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-center tabular-nums">
+                      <tr key={row.kost_id}>
+                        <td className="border border-black px-2.5 py-1.5 font-semibold">{row.kost_name}</td>
+                        <td className="border border-black px-2.5 py-1.5 text-center tabular-nums">
                           {row.occupied_rooms}/{row.total_rooms}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right tabular-nums text-emerald-800">
+                        <td className="border border-black px-2.5 py-1.5 text-right tabular-nums">
                           {formatLedgerRupiah(row.income)}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right tabular-nums text-amber-800">
+                        <td className="border border-black px-2.5 py-1.5 text-right tabular-nums">
                           {formatLedgerRupiah(row.arrears)}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right tabular-nums text-red-800">
+                        <td className="border border-black px-2.5 py-1.5 text-right tabular-nums">
                           {formatLedgerRupiah(row.expenses)}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right font-extrabold tabular-nums text-[#790F13]">
+                        <td className="border border-black px-2.5 py-1.5 text-right font-bold tabular-nums">
                           {formatLedgerRupiah(row.net_profit)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-[#F6F2EA] font-extrabold">
-                    <tr>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2">TOTAL</td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-center tabular-nums">
+                  <tfoot>
+                    <tr className="border-t-2 border-black font-bold">
+                      <td className="border border-black px-2.5 py-2">TOTAL</td>
+                      <td className="border border-black px-2.5 py-2 text-center tabular-nums">
                         {summary.occupied_rooms}/{summary.total_rooms}
                       </td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-right tabular-nums text-emerald-800">
+                      <td className="border border-black px-2.5 py-2 text-right tabular-nums">
                         {formatLedgerRupiah(summary.total_income)}
                       </td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-right tabular-nums text-amber-800">
+                      <td className="border border-black px-2.5 py-2 text-right tabular-nums">
                         {formatLedgerRupiah(summary.total_arrears)}
                       </td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-right tabular-nums text-red-800">
+                      <td className="border border-black px-2.5 py-2 text-right tabular-nums">
                         {formatLedgerRupiah(summary.total_expenses)}
                       </td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-right tabular-nums text-[#790F13]">
+                      <td className="border border-black px-2.5 py-2 text-right tabular-nums">
                         {formatLedgerRupiah(summary.net_profit)}
                       </td>
                     </tr>
@@ -692,19 +691,19 @@ export default function PemilikPembukuanPage() {
               </div>
             )}
 
-            {/* Ringkasan Pengeluaran per Kategori */}
+            {/* 3. Ringkasan Pengeluaran Per Kategori */}
             {expenseByCategory.length > 0 && (
               <div className="print-avoid-break space-y-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-black">
                   3. Ringkasan Pengeluaran Per Kategori
                 </h3>
-                <table className="w-full border border-[#D8CEBF] text-[11px]">
-                  <thead className="bg-[#F6F2EA] text-[#261B19]">
-                    <tr>
-                      <th className="border border-[#D8CEBF] px-2.5 py-1.5 text-left font-bold">Kategori</th>
-                      <th className="border border-[#D8CEBF] px-2.5 py-1.5 text-center font-bold">Jumlah Transaksi</th>
-                      <th className="border border-[#D8CEBF] px-2.5 py-1.5 text-right font-bold">Porsi</th>
-                      <th className="border border-[#D8CEBF] px-2.5 py-1.5 text-right font-bold">Total Nominal</th>
+                <table className="w-full border border-black text-[11px] bg-white text-black">
+                  <thead>
+                    <tr className="border-b-2 border-black bg-white text-black">
+                      <th className="border border-black px-2.5 py-1.5 text-left font-bold">Kategori</th>
+                      <th className="border border-black px-2.5 py-1.5 text-center font-bold">Transaksi</th>
+                      <th className="border border-black px-2.5 py-1.5 text-right font-bold">Porsi</th>
+                      <th className="border border-black px-2.5 py-1.5 text-right font-bold">Total Nominal</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -712,17 +711,17 @@ export default function PemilikPembukuanPage() {
                       const totalExp = summary?.total_expenses || expenses.reduce((s, r) => s + Number(r.amount || 0), 0);
                       const pct = totalExp > 0 ? Math.round((cat.total / totalExp) * 100) : 0;
                       return (
-                        <tr key={cat.category} className="even:bg-[#FCFAF5]">
-                          <td className="border border-[#E8E0D5] px-2.5 py-1.5 font-semibold">
+                        <tr key={cat.category}>
+                          <td className="border border-black px-2.5 py-1.5">
                             {EXPENSE_CATEGORY_LABELS[cat.category] || cat.category}
                           </td>
-                          <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-center tabular-nums">
+                          <td className="border border-black px-2.5 py-1.5 text-center tabular-nums">
                             {cat.count}
                           </td>
-                          <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right tabular-nums">
+                          <td className="border border-black px-2.5 py-1.5 text-right tabular-nums">
                             {pct}%
                           </td>
-                          <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right font-bold tabular-nums text-red-800">
+                          <td className="border border-black px-2.5 py-1.5 text-right font-semibold tabular-nums">
                             {formatLedgerRupiah(cat.total)}
                           </td>
                         </tr>
@@ -733,60 +732,60 @@ export default function PemilikPembukuanPage() {
               </div>
             )}
 
-            {/* Tabel Rincian Transaksi Pengeluaran */}
+            {/* 4. Tabel Rincian Transaksi Pengeluaran */}
             <div className="space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-black">
                 {expenseByCategory.length > 0 ? '4.' : '3.'} Rincian Transaksi Pengeluaran
               </h3>
               {expenses.length === 0 ? (
-                <p className="rounded-lg border border-[#E8E0D5] bg-[#FCFAF5] p-3 text-xs text-[#5C4E4B]">
+                <p className="border border-black bg-white p-3 text-[11px] text-black">
                   Tidak ada catatan pengeluaran pada periode dan properti yang dipilih.
                 </p>
               ) : (
-                <table className="w-full border border-[#D8CEBF] text-[11px]">
-                  <thead className="bg-[#790F13] text-white">
-                    <tr>
-                      <th className="border border-[#790F13] px-2 py-2 text-center font-bold w-8">No</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-left font-bold">Tanggal</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-left font-bold">Properti</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-left font-bold">Kategori</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-left font-bold">Keterangan</th>
-                      <th className="border border-[#790F13] px-2.5 py-2 text-right font-bold">Nominal</th>
+                <table className="w-full border border-black text-[11px] bg-white text-black">
+                  <thead>
+                    <tr className="border-b-2 border-black bg-white text-black">
+                      <th className="border border-black px-2 py-2 text-center font-bold w-8">No</th>
+                      <th className="border border-black px-2.5 py-2 text-left font-bold">Tanggal</th>
+                      <th className="border border-black px-2.5 py-2 text-left font-bold">Properti</th>
+                      <th className="border border-black px-2.5 py-2 text-left font-bold">Kategori</th>
+                      <th className="border border-black px-2.5 py-2 text-left font-bold">Keterangan</th>
+                      <th className="border border-black px-2.5 py-2 text-right font-bold">Nominal</th>
                     </tr>
                   </thead>
                   <tbody>
                     {expenses.map((exp, idx) => (
-                      <tr key={exp.id} className="even:bg-[#FCFAF5]">
-                        <td className="border border-[#E8E0D5] px-2 py-1.5 text-center tabular-nums">
+                      <tr key={exp.id}>
+                        <td className="border border-black px-2 py-1.5 text-center tabular-nums">
                           {idx + 1}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 tabular-nums whitespace-nowrap">
+                        <td className="border border-black px-2.5 py-1.5 tabular-nums whitespace-nowrap">
                           {exp.expense_date}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5">
+                        <td className="border border-black px-2.5 py-1.5">
                           {exp.kost_name || `Kost #${exp.kost_id}`}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 font-semibold">
-                          {exp.category}
+                        <td className="border border-black px-2.5 py-1.5">
+                          {EXPENSE_CATEGORY_LABELS[String(exp.category || '').toUpperCase()] || exp.category}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5">
-                          <span className="font-bold">{exp.title}</span>
+                        <td className="border border-black px-2.5 py-1.5">
+                          <span className="font-semibold">{exp.title}</span>
                           {exp.notes ? (
-                            <span className="block text-[10px] text-[#5C4E4B]">{exp.notes}</span>
+                            <span className="block text-[10px]">{exp.notes}</span>
                           ) : null}
                         </td>
-                        <td className="border border-[#E8E0D5] px-2.5 py-1.5 text-right font-bold tabular-nums text-red-800 whitespace-nowrap">
+                        <td className="border border-black px-2.5 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap">
                           {formatLedgerRupiah(exp.amount)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-[#F6F2EA] font-extrabold">
-                    <tr>
-                      <td colSpan={5} className="border border-[#D8CEBF] px-2.5 py-2 text-right">
+                  <tfoot>
+                    <tr className="border-t-2 border-black font-bold">
+                      <td colSpan={5} className="border border-black px-2.5 py-2 text-right">
                         TOTAL PENGELUARAN
                       </td>
-                      <td className="border border-[#D8CEBF] px-2.5 py-2 text-right tabular-nums text-red-800 whitespace-nowrap">
+                      <td className="border border-black px-2.5 py-2 text-right tabular-nums whitespace-nowrap">
                         {formatLedgerRupiah(expenses.reduce((acc, item) => acc + Number(item.amount || 0), 0))}
                       </td>
                     </tr>
@@ -796,17 +795,17 @@ export default function PemilikPembukuanPage() {
             </div>
 
             {/* Footer & Pengesahan */}
-            <footer className="print-avoid-break pt-6 border-t border-[#E8E0D5] flex items-end justify-between text-[10px] text-[#5C4E4B]">
+            <footer className="print-avoid-break pt-5 border-t border-black flex items-end justify-between gap-6 text-[10px] text-black">
               <div className="max-w-sm space-y-1">
-                <p className="font-bold text-[#261B19]">Catatan Sistem CariKostKita</p>
+                <p className="font-bold">Catatan Sistem CariKostKita</p>
                 <p>
-                  Dokumen ini dihasilkan secara otomatis dari data pembukuan resmi pemilik di portal CariKostKita.
+                  Dokumen ini dicetak langsung dari data pembukuan resmi pemilik properti pada portal CariKostKita.
                 </p>
               </div>
-              <div className="text-center min-w-[160px]">
+              <div className="text-center min-w-[170px]">
                 <p>Disahkan oleh Pemilik Kost,</p>
                 <div className="h-12" />
-                <p className="font-extrabold text-[#261B19] border-t border-[#261B19] pt-1">
+                <p className="font-bold border-t border-black pt-1">
                   {user?.nama || 'Pemilik Properti'}
                 </p>
               </div>

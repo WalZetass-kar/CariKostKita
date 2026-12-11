@@ -2191,18 +2191,21 @@ img {
    ========================================================================= */
 @page {
   size: A4 portrait;
-  margin: 14mm 15mm;
+  margin: 15mm 16mm;
 }
 
 @media print {
   html,
   body {
     background: #ffffff !important;
-    color: #261B19 !important;
-    font-size: 11pt;
+    color: #000000 !important;
+    font-size: 10.5pt;
     line-height: 1.45;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
   }
 
   .print-avoid-break {
@@ -2212,6 +2215,7 @@ img {
 
   table {
     border-collapse: collapse;
+    width: 100%;
   }
 
   thead {
