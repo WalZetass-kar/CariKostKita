@@ -12,7 +12,7 @@ import {
   normalizeMediaUrl,
 } from '@/lib/slug';
 import { Modal } from '@/components/ui/Modal';
-import { LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
+import { StatusBadge } from '@/components/ui/Primitives';
 
 interface CompareKostModalProps {
   open: boolean;
@@ -102,7 +102,20 @@ export function CompareKostModal({
       maxWidthClass="max-w-5xl"
     >
       {loading ? (
-        <LoadingSpinner label="Mengambil spesifikasi & fasilitas kost..." />
+        <div className="space-y-3 animate-pulse" aria-label="Memuat perbandingan kost">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-[#E8E0D5] bg-white p-3 space-y-2.5">
+                <div className="h-24 w-full rounded-lg bg-[#EFE9DF]" />
+                <div className="h-4 w-3/4 rounded bg-[#EFE9DF]" />
+                <div className="h-3 w-1/2 rounded bg-[#F6F2EA]" />
+              </div>
+            ))}
+          </div>
+          {Array.from({ length: 5 }).map((_, r) => (
+            <div key={r} className="h-10 w-full rounded-xl bg-[#F6F2EA]" />
+          ))}
+        </div>
       ) : errorMsg ? (
         <div className="rounded-2xl border border-red-200 bg-red-50/70 p-6 text-center space-y-3">
           <Scale className="h-8 w-8 text-[#790F13] mx-auto" />

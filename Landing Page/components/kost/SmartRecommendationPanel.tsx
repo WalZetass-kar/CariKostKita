@@ -17,7 +17,7 @@ import { buildKostSlug, formatRupiah, normalizeMediaUrl } from '@/lib/slug';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { useAuth, useToast } from '@/components/providers/AppProviders';
 import { CompareKostModal } from './CompareKostModal';
-import { EmptyState, LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
+import { CardSkeleton, EmptyState, StatusBadge } from '@/components/ui/Primitives';
 
 interface CampusOption {
   code: string;
@@ -369,7 +369,10 @@ export function SmartRecommendationPanel({ detailBasePath = '/kost' }: { detailB
       </div>
 
       {loading ? (
-        <LoadingSpinner label="Menghitung skor kecocokan kost..." />
+        <CardSkeleton
+          count={6}
+          columnsClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+        />
       ) : results.length === 0 ? (
         <EmptyState
           title="Belum ada kost yang cocok"
