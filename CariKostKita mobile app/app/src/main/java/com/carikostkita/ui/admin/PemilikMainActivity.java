@@ -868,6 +868,7 @@ public class PemilikMainActivity extends AppCompatActivity implements
             public void onError(String message) {}
         });
         loadOwnerPerformance();
+        loadOwnerLedgerSummary();
 
         kostRepository.getPemilikStats(ownerId, new DataCallback<KostRepository.PemilikStats>() {
             @Override
@@ -1110,6 +1111,139 @@ public class PemilikMainActivity extends AppCompatActivity implements
             @Override
             public void onError(String message) {}
         });
+    }
+
+    /** Ringkasan pembukuan arus kas pemilik (Fitur I v2.0). */
+    private void loadOwnerLedgerSummary() {
+        com.carikostkita.data.remote.SupabaseClient.getInstance()
+                .createOwnerStatsService()
+                .getLedgerSummary(null, null, null)
+                .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing() || !response.isSuccessful() || response.body() == null) return;
+                        if (!response.body().has("data") || !response.body().get("data").isJsonObject()) return;
+                        com.google.gson.JsonObject d = response.body().getAsJsonObject("data");
+                        double income = d.has("total_income") ? d.get("total_income").getAsDouble() : 0;
+                        double expense = d.has("total_expenses") ? d.get("total_expenses").getAsDouble() : 0;
+                        double net = d.has("net_profit") ? d.get("net_profit").getAsDouble() : 0;
+                        android.widget.LinearLayout container = findViewById(R.id.layout_pemilik_performance);
+                        if (container == null) return;
+                        View row = getLayoutInflater().inflate(R.layout.item_setting_row, container, false);
+                        String sub = "Masuk " + com.carikostkita.util.FormatUtil.formatRupiah((long) income)
+                                + " · Keluar " + com.carikostkita.util.FormatUtil.formatRupiah((long) expense)
+                                + " (Ketuk untuk catat pengeluaran)";
+                        com.carikostkita.util.SettingRowBinder.bind(
+                                row,
+                                R.drawable.ic_activity,
+                                "Laba Bersih: " + com.carikostkita.util.FormatUtil.formatRupiah((long) net),
+                                sub,
+                                v -> showAddExpenseDialog(d.getAsJsonArray("per_kost_breakdown"))
+                        );
+                        container.addView(row, 0);
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        // Ignore optional ledger summary failure
+                    }
+                });
+    }
+
+    private void showAddExpenseDialog(com.google.gson.JsonArray kostBreakdown) {
+        if (kostBreakdown == null || kostBreakdown.size() == 0) {
+            Toast.makeText(this, "Tambahkan properti kost terlebih dahulu.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        java.util.List<Long> kostIds = new java.util.ArrayList<>();
+        java.util.List<String> kostNames = new java.util.ArrayList<>();
+        for (int i = 0; i < kostBreakdown.size(); i++) {
+            com.google.gson.JsonObject obj = kostBreakdown.get(i).getAsJsonObject();
+            if (obj.has("kost_id")) {
+                kostIds.add(obj.get("kost_id").getAsLong());
+                kostNames.add(obj.has("kost_name") ? obj.get("kost_name").getAsString() : "Kost #" + obj.get("kost_id").getAsLong());
+            }
+        }
+        if (kostIds.isEmpty()) return;
+
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (16 * density);
+        android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+        form.setOrientation(android.widget.LinearLayout.VERTICAL);
+        form.setPadding(pad, (int) (8 * density), pad, 0);
+
+        android.widget.Spinner spKost = new android.widget.Spinner(this);
+        spKost.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, kostNames));
+
+        String[] categories = {"PERBAIKAN", "LISTRIK", "AIR", "KEBERSIHAN", "INTERNET", "PAJAK", "LAINNYA"};
+        android.widget.Spinner spCategory = new android.widget.Spinner(this);
+        spCategory.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, categories));
+
+        android.widget.EditText etTitle = new android.widget.EditText(this);
+        etTitle.setHint("Judul pengeluaran (mis. Perbaikan AC)");
+
+        android.widget.EditText etAmount = new android.widget.EditText(this);
+        etAmount.setHint("Nominal (Rp)");
+        etAmount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+
+        form.addView(spKost);
+        form.addView(spCategory);
+        form.addView(etTitle);
+        form.addView(etAmount);
+
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Catat Pengeluaran Kost")
+                .setView(form)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", (dlg, w) -> {
+                    String title = etTitle.getText().toString().trim();
+                    String amtStr = etAmount.getText().toString().trim();
+                    if (title.isEmpty() || amtStr.isEmpty()) {
+                        Toast.makeText(this, "Judul dan nominal wajib diisi.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    double amount;
+                    try {
+                        amount = Double.parseDouble(amtStr);
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(this, "Nominal tidak valid.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int idx = Math.max(0, spKost.getSelectedItemPosition());
+                    com.google.gson.JsonObject body = new com.google.gson.JsonObject();
+                    body.addProperty("kost_id", kostIds.get(idx));
+                    body.addProperty("category", categories[Math.max(0, spCategory.getSelectedItemPosition())]);
+                    body.addProperty("title", title);
+                    body.addProperty("amount", amount);
+
+                    com.carikostkita.data.remote.SupabaseClient.getInstance()
+                            .createOwnerStatsService()
+                            .createLedgerExpense(body)
+                            .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                                @Override
+                                public void onResponse(
+                                        retrofit2.Call<com.google.gson.JsonObject> call,
+                                        retrofit2.Response<com.google.gson.JsonObject> response) {
+                                    if (isFinishing()) return;
+                                    if (response.isSuccessful()) {
+                                        Toast.makeText(PemilikMainActivity.this, "Pengeluaran dicatat", Toast.LENGTH_SHORT).show();
+                                        loadOwnerPerformance();
+                                        loadOwnerLedgerSummary();
+                                    } else {
+                                        Toast.makeText(PemilikMainActivity.this, "Gagal menyimpan pengeluaran", Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+
+                                @Override
+                                public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                                    if (isFinishing()) return;
+                                    Toast.makeText(PemilikMainActivity.this, "Gagal menghubungi server", Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                })
+                .show();
     }
 
     /** Performa 30 hari per kost dari fungsi SQL owner_kost_stats. */

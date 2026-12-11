@@ -12,6 +12,7 @@ from app.activity_logs import record_activity
 from app.admin_overview import invalidate_overview_cache
 from app.auth import AuthenticatedContext, get_app_user_id, get_authenticated_context
 from app.kosts import PUBLIC_KOST_COLUMNS, ROOM_COLUMNS, _enrich_kost, invalidate_catalog_cache
+from app.recommendations import notify_waitlist_if_available
 
 logger = logging.getLogger("carikostkita_api.owner_kosts")
 router = APIRouter(prefix="/api/v1/me/owner-kosts", tags=["owner-kosts"])
@@ -352,6 +353,18 @@ def update_my_owner_kost(
         raise _unavailable() from exc
 
     _invalidate_caches()
+    became_available = (
+        str(updated.get("status") or "").upper() == "TERSEDIA"
+        and (
+            str(existing.get("status") or "").upper() == "PENUH"
+            or int(existing.get("kamar_tersedia") or 0) <= 0
+            or int(updated.get("kamar_tersedia") or 0) > 0
+        )
+    )
+    if became_available:
+        notify_waitlist_if_available(
+            context.database, kost_id, kost_name=updated.get("name")
+        )
     record_activity(
         context,
         actor_id=caller_id,
@@ -378,6 +391,18 @@ def archive_my_owner_kost(
         raise _unavailable() from exc
 
     _invalidate_caches()
+    became_available = (
+        str(updated.get("status") or "").upper() == "TERSEDIA"
+        and (
+            str(existing.get("status") or "").upper() == "PENUH"
+            or int(existing.get("kamar_tersedia") or 0) <= 0
+            or int(updated.get("kamar_tersedia") or 0) > 0
+        )
+    )
+    if became_available:
+        notify_waitlist_if_available(
+            context.database, kost_id, kost_name=updated.get("name")
+        )
     record_activity(
         context,
         actor_id=caller_id,
@@ -483,4 +508,6 @@ def update_my_kost_status(
             raise _unavailable() from fallback_exc
 
     _invalidate_caches()
+    if update.status == "TERSEDIA":
+        notify_waitlist_if_available(context.database, kost_id)
     return {"updated": True}

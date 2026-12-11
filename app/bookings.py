@@ -11,18 +11,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import AuthenticatedContext, get_app_user_id, get_authenticated_context
 from app.owner_rooms import _sync_kost_counts
+from app.vouchers import evaluate_voucher, record_voucher_redemption
 
 logger = logging.getLogger("carikostkita_api.bookings")
 router = APIRouter(prefix="/api/v1", tags=["bookings"])
 
 BOOKING_COLUMNS = (
     "id,kost_id,room_id,pencari_id,owner_id,check_in_date,duration_months,"
-    "monthly_price,deposit_amount,total_amount,status,notes,owner_note,created_at,updated_at"
+    "monthly_price,deposit_amount,total_amount,voucher_code,discount_amount,"
+    "status,notes,owner_note,created_at,updated_at"
 )
 INVOICE_COLUMNS = (
     "id,booking_id,tenant_id,kost_id,room_id,pencari_id,owner_id,invoice_number,"
-    "amount,due_date,payment_method,payment_proof_url,payment_note,status,"
-    "paid_at,verified_by,verified_at,created_at,updated_at"
+    "amount,voucher_code,discount_amount,due_date,payment_method,payment_proof_url,"
+    "payment_note,status,paid_at,verified_by,verified_at,created_at,updated_at"
 )
 
 
@@ -34,6 +36,7 @@ class BookingCreate(BaseModel):
     check_in_date: date
     duration_months: int = Field(default=1, ge=1, le=24)
     notes: str | None = Field(default=None, max_length=1500)
+    voucher_code: str | None = Field(default=None, max_length=40)
 
 
 class BookingDecision(BaseModel):
@@ -231,6 +234,18 @@ def create_booking(
             monthly_price = float(room["price"])
 
     total_amount = monthly_price + deposit_amount
+    applied_voucher: dict[str, Any] | None = None
+    if payload.voucher_code and payload.voucher_code.strip():
+        applied_voucher = evaluate_voucher(
+            context.database,
+            code=payload.voucher_code,
+            kost_id=payload.kost_id,
+            duration_months=payload.duration_months,
+            base_amount=total_amount,
+            user_id=user_id,
+        )
+        total_amount = float(applied_voucher["final_amount"])
+
     now_iso = _now_iso()
     record = {
         "kost_id": payload.kost_id,
@@ -247,10 +262,21 @@ def create_booking(
         "created_at": now_iso,
         "updated_at": now_iso,
     }
+    if applied_voucher is not None:
+        record["voucher_code"] = applied_voucher["code"]
+        record["discount_amount"] = applied_voucher["discount_amount"]
 
     try:
         res = context.database.table("bookings").insert(record).execute()
         created = res.data[0] if res.data else record
+        if applied_voucher is not None:
+            record_voucher_redemption(
+                context.database,
+                voucher=applied_voucher["voucher"],
+                user_id=user_id,
+                booking_id=created.get("id"),
+                discount_amount=float(applied_voucher["discount_amount"]),
+            )
         enriched = _enrich_rows(context.database, [created], user_id, include_invoices=True)
         return {"data": enriched[0], "message": "Pengajuan booking berhasil dikirim ke pemilik."}
     except Exception as exc:
@@ -342,7 +368,7 @@ def decide_booking(
     if booking.get("room_id") is not None:
         try:
             context.database.table("rooms").update({"status": "BOOKING"}).eq("id", booking["room_id"]).execute()
-            _sync_kost_counts(context.database, int(booking["kost_id"]))
+            _sync_kost_counts(int(booking["kost_id"]), context)
         except Exception as exc:
             logger.warning("Could not reserve room %s: %s", booking.get("room_id"), exc)
 
@@ -363,6 +389,8 @@ def decide_booking(
         "owner_id": user_id,
         "invoice_number": inv_number,
         "amount": float(booking.get("total_amount") or 0),
+        "voucher_code": booking.get("voucher_code"),
+        "discount_amount": float(booking.get("discount_amount") or 0),
         "due_date": str(booking["check_in_date"]),
         "payment_method": "TRANSFER_MANUAL",
         "status": "BELUM_BAYAR",
@@ -421,7 +449,7 @@ def cancel_booking(
     if booking.get("room_id") is not None:
         try:
             context.database.table("rooms").update({"status": "TERSEDIA"}).eq("id", booking["room_id"]).execute()
-            _sync_kost_counts(context.database, int(booking["kost_id"]))
+            _sync_kost_counts(int(booking["kost_id"]), context)
         except Exception:
             logger.debug("Optional room release skipped")
 
@@ -604,7 +632,7 @@ def verify_invoice(
     if invoice.get("room_id") is not None:
         try:
             context.database.table("rooms").update({"status": "TERISI"}).eq("id", invoice["room_id"]).execute()
-            _sync_kost_counts(context.database, int(invoice["kost_id"]))
+            _sync_kost_counts(int(invoice["kost_id"]), context)
         except Exception:
             logger.warning("Could not mark room TERISI on invoice %s", invoice_id)
 

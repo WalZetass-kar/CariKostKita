@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import AuthenticatedContext, get_app_user_id, get_authenticated_context
+from app.recommendations import notify_waitlist_if_available
 
 logger = logging.getLogger("carikostkita_api.owner_rooms")
 router = APIRouter(prefix="/api/v1/owner/kosts/{kost_id}/rooms", tags=["owner-rooms"])
@@ -148,6 +149,8 @@ def create_room(
         res = context.database.table("rooms").insert(insert_data).execute()
         created = res.data[0] if res.data else insert_data
         _sync_kost_counts(kost_id, context)
+        if payload.status == "TERSEDIA":
+            notify_waitlist_if_available(context.database, kost_id)
         return {"data": created, "message": "Kamar berhasil ditambahkan."}
     except Exception as exc:
         logger.error(f"Failed to create room: {exc}")
@@ -181,6 +184,8 @@ def update_room(
         if not res.data:
             raise HTTPException(status_code=404, detail="Kamar tidak ditemukan.")
         _sync_kost_counts(kost_id, context)
+        if payload.status == "TERSEDIA":
+            notify_waitlist_if_available(context.database, kost_id)
         return {"data": res.data[0], "message": "Status kamar berhasil diperbarui."}
     except HTTPException:
         raise

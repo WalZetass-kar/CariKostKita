@@ -13,6 +13,8 @@ const ALLOWED_TOP_PREFIXES = ['api/v1/', 'settings', 'health', 'ready', 'latest-
 const PRIVATE_PREFIXES = [
   'api/v1/me',
   'api/v1/assistant',
+  'api/v1/recommendations/preferences',
+  'api/v1/waitlists',
   'api/v1/admin',
   'api/v1/owner',
   'api/v1/favorites',
@@ -34,6 +36,13 @@ const PRIVATE_PREFIXES = [
 function isPrivateRequest(relPath: string, method: string): boolean {
   if (relPath.startsWith('api/v1/reviews') && (method !== 'GET' || relPath.endsWith('/eligibility'))) return true;
   if (relPath.startsWith('api/v1/roommates') && method !== 'GET') return true;
+  if (
+    relPath.startsWith('api/v1/vouchers') &&
+    !relPath.startsWith('api/v1/vouchers/public') &&
+    !relPath.startsWith('api/v1/vouchers/validate')
+  ) {
+    return true;
+  }
   return PRIVATE_PREFIXES.some((prefix) => relPath === prefix || relPath.startsWith(`${prefix}/`));
 }
 
@@ -133,12 +142,17 @@ async function handleProxy(
 
     const resBuffer = await upstreamRes.arrayBuffer();
     const resContentType = upstreamRes.headers.get('content-type') || 'application/json';
+    const resHeaders: Record<string, string> = {
+      'Content-Type': resContentType,
+      'Cache-Control': 'no-store',
+    };
+    const contentDisposition = upstreamRes.headers.get('content-disposition');
+    if (contentDisposition) {
+      resHeaders['Content-Disposition'] = contentDisposition;
+    }
     const response = new NextResponse(resBuffer, {
       status: upstreamRes.status,
-      headers: {
-        'Content-Type': resContentType,
-        'Cache-Control': 'no-store',
-      },
+      headers: resHeaders,
     });
 
     if (refreshedTokens?.access_token) {

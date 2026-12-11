@@ -56,6 +56,8 @@ public class DetailKostActivity extends AppCompatActivity {
     private Button btnActionChat;
     private Button btnActionWhatsApp;
     private MaterialButton btnDetailReport;
+    private MaterialButton btnDetailWaitlist;
+    private boolean isWaitlisted = false;
     private View layoutSkeleton;
     private View scrollContent;
 
@@ -117,6 +119,7 @@ public class DetailKostActivity extends AppCompatActivity {
         btnActionChat = findViewById(R.id.btn_action_chat);
         btnActionWhatsApp = findViewById(R.id.btn_action_whatsapp);
         btnDetailReport = findViewById(R.id.btn_detail_report);
+        btnDetailWaitlist = findViewById(R.id.btn_detail_waitlist);
         layoutSkeleton = findViewById(R.id.skeleton_detail_kost);
         scrollContent = findViewById(R.id.scroll_detail_content);
 
@@ -352,6 +355,7 @@ public class DetailKostActivity extends AppCompatActivity {
         renderRating(kost);
         setupSurvey(kost);
         setupBookingButton(kost);
+        setupWaitlistButton(kost);
         setupCompareButton(kost);
         loadReviews(kost);
         new com.carikostkita.data.repository.AnalyticsRepository(this).log(
@@ -826,6 +830,103 @@ public class DetailKostActivity extends AppCompatActivity {
                 });
     }
 
+    private void setupWaitlistButton(Kost kost) {
+        if (btnDetailWaitlist == null) return;
+        boolean isFull = kost.getStatus() == StatusKost.PENUH || (kost.hasRoomInfo() && kost.getKamarTersedia() <= 0);
+        if (!isFull || kost.getId() == null) {
+            btnDetailWaitlist.setVisibility(View.GONE);
+            return;
+        }
+        btnDetailWaitlist.setVisibility(View.VISIBLE);
+        com.carikostkita.data.remote.FastApiKostService api =
+                com.carikostkita.data.remote.SupabaseClient.getInstance().createKostService();
+
+        if (sessionManager != null && sessionManager.isLoggedIn()) {
+            api.getWaitlistStatus(kost.getId()).enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                @Override
+                public void onResponse(
+                        retrofit2.Call<com.google.gson.JsonObject> call,
+                        retrofit2.Response<com.google.gson.JsonObject> response) {
+                    if (isFinishing() || !response.isSuccessful() || response.body() == null) return;
+                    isWaitlisted = response.body().has("is_waiting")
+                            && response.body().get("is_waiting").getAsBoolean();
+                    btnDetailWaitlist.setText(isWaitlisted ? "Terdaftar di Waitlist (Batalkan)" : "Kabari Jika Tersedia");
+                }
+
+                @Override
+                public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                    // Ignore status check error
+                }
+            });
+        }
+
+        btnDetailWaitlist.setOnClickListener(v -> {
+            if (!com.carikostkita.util.AuthPrompt.require(DetailKostActivity.this,
+                    "Masuk untuk mendaftar daftar tunggu kamar tersedia.")) {
+                return;
+            }
+            btnDetailWaitlist.setEnabled(false);
+            if (isWaitlisted) {
+                api.cancelWaitlist(kost.getId()).enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing()) return;
+                        btnDetailWaitlist.setEnabled(true);
+                        if (response.isSuccessful()) {
+                            isWaitlisted = false;
+                            btnDetailWaitlist.setText("Kabari Jika Tersedia");
+                            Toast.makeText(DetailKostActivity.this, "Keluar dari daftar tunggu", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(DetailKostActivity.this, "Gagal memperbarui daftar tunggu", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        if (isFinishing()) return;
+                        btnDetailWaitlist.setEnabled(true);
+                        Toast.makeText(DetailKostActivity.this, "Gagal menghubungi server", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } else {
+                com.google.gson.JsonObject body = new com.google.gson.JsonObject();
+                try {
+                    body.addProperty("kost_id", Long.parseLong(kost.getId()));
+                } catch (NumberFormatException e) {
+                    btnDetailWaitlist.setEnabled(true);
+                    return;
+                }
+                api.joinWaitlist(body).enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing()) return;
+                        btnDetailWaitlist.setEnabled(true);
+                        if (response.isSuccessful()) {
+                            isWaitlisted = true;
+                            btnDetailWaitlist.setText("Terdaftar di Waitlist (Batalkan)");
+                            Toast.makeText(DetailKostActivity.this,
+                                    "Berhasil masuk daftar tunggu. Kami akan mengabari jika kamar tersedia.",
+                                    Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(DetailKostActivity.this, "Gagal mendaftar waitlist", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        if (isFinishing()) return;
+                        btnDetailWaitlist.setEnabled(true);
+                        Toast.makeText(DetailKostActivity.this, "Gagal menghubungi server", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+
     private void setupCompareButton(Kost kost) {
         com.google.android.material.button.MaterialButton btnCompare = findViewById(R.id.btn_detail_compare);
         if (btnCompare == null) return;
@@ -910,10 +1011,25 @@ public class DetailKostActivity extends AppCompatActivity {
                 etMonths.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
                 etMonths.setText("1");
 
+                android.widget.EditText etVoucher = new android.widget.EditText(this);
+                etVoucher.setHint("Kode Voucher Promo (Segera Hadir — belum aktif)");
+                etVoucher.setEnabled(false);
+
+                com.google.android.material.button.MaterialButton btnCheckVoucher =
+                        new com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                btnCheckVoucher.setText("Promo Segera Hadir");
+                btnCheckVoucher.setEnabled(false);
+                android.widget.TextView tvVoucherStatus = new android.widget.TextView(this);
+                tvVoucherStatus.setVisibility(View.GONE);
+                tvVoucherStatus.setTextSize(12f);
+
                 android.widget.EditText etNotes = new android.widget.EditText(this);
                 etNotes.setHint("Catatan untuk pemilik (opsional)");
 
                 form.addView(etMonths);
+                form.addView(etVoucher);
+                form.addView(btnCheckVoucher);
+                form.addView(tvVoucherStatus);
                 form.addView(etNotes);
 
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)

@@ -62,4 +62,10 @@ public interface FastApiBookingService {
 
     @POST("api/v1/bookings/{bookingId}/generate-next-invoice")
     Call<JsonObject> generateNextInvoice(@Path("bookingId") long bookingId);
+
+    @GET("api/v1/vouchers/public")
+    Call<JsonObject> listPublicVouchers(@Query("kost_id") Long kostId);
+
+    @POST("api/v1/vouchers/validate")
+    Call<JsonObject> validateVoucher(@Body JsonObject body);
 }

@@ -21,6 +21,7 @@ import {
   Sparkles,
   ThumbsUp,
   AlertCircle,
+  BellRing,
 } from 'lucide-react';
 import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem, SurveySlotItem } from '@/lib/types';
 import {
@@ -90,6 +91,8 @@ export function KostDetailView({
     return () => window.clearTimeout(timer);
   }, [images.length, safeActivePhoto]);
   const [favorited, setFavorited] = useState(false);
+  const [waitlisted, setWaitlisted] = useState(false);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const [reviews, setReviews] = useState<ReviewItem[]>(initialReviews);
   const [eligibleReview, setEligibleReview] = useState(false);
@@ -195,6 +198,13 @@ export function KostDetailView({
           const eJson = await eligRes.json();
           setEligibleReview(Boolean(eJson?.eligible));
         }
+        const wlRes = await fetch(`/api/bff/api/v1/waitlists/status/${kost.id}`, {
+          credentials: 'same-origin',
+        });
+        if (active && wlRes.ok) {
+          const wlJson = await wlRes.json();
+          setWaitlisted(Boolean(wlJson?.is_waiting));
+        }
       } catch {
         // Ignore
       }
@@ -222,6 +232,36 @@ export function KostDetailView({
     } catch {
       setFavorited(!next);
       toast({ title: 'Gagal mengubah favorit', kind: 'error' });
+    }
+  };
+
+  const handleToggleWaitlist = async () => {
+    if (!user) return requireLoginRedirect('mendaftar daftar tunggu kamar');
+    setWaitlistBusy(true);
+    try {
+      if (waitlisted) {
+        await bffFetch(`/api/bff/api/v1/waitlists/${kost.id}`, { method: 'DELETE' });
+        setWaitlisted(false);
+        toast({ title: 'Keluar dari daftar tunggu', kind: 'success' });
+      } else {
+        await bffFetch('/api/bff/api/v1/waitlists', {
+          method: 'POST',
+          body: JSON.stringify({ kost_id: kost.id }),
+        });
+        setWaitlisted(true);
+        toast({
+          title: 'Berhasil masuk daftar tunggu',
+          description: 'Kami akan mengirim notifikasi & email saat kamar tersedia.',
+          kind: 'success',
+        });
+      }
+    } catch (err) {
+      toast({
+        title: err instanceof ApiClientError ? err.message : 'Gagal memperbarui daftar tunggu',
+        kind: 'error',
+      });
+    } finally {
+      setWaitlistBusy(false);
     }
   };
 
@@ -908,6 +948,27 @@ export function KostDetailView({
             )}
 
             <div className="space-y-2.5">
+              {(String(kost.status || '').toUpperCase() === 'PENUH' ||
+                Number(kost.kamar_tersedia ?? 1) <= 0) && (
+                <button
+                  type="button"
+                  disabled={waitlistBusy}
+                  onClick={handleToggleWaitlist}
+                  className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition disabled:opacity-60 ${
+                    waitlisted
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      : 'border-[#E8C589] bg-[#FCFAF5] text-[#790F13] hover:bg-[#E8C589]/30'
+                  }`}
+                >
+                  <BellRing className="h-4 w-4" />
+                  {waitlistBusy
+                    ? 'Memproses...'
+                    : waitlisted
+                      ? 'Terdaftar di Waitlist (Batalkan)'
+                      : 'Kabari Jika Tersedia'}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -1032,6 +1093,33 @@ export function KostDetailView({
                 onChange={(e) => setDurationMonths(Number(e.target.value))}
                 className="w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 py-2.5 text-sm tabular-nums"
               />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-bold text-[#5C4E4B]">
+                Kode Voucher Promo
+              </label>
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                Segera Hadir · Belum Aktif
+              </span>
+            </div>
+            <div className="flex gap-2 opacity-60">
+              <input
+                type="text"
+                disabled
+                value=""
+                readOnly
+                placeholder="Fitur promo belum diaktifkan"
+                className="flex-1 rounded-xl border border-[#D8CEBF] bg-[#F6F2EA] px-3 py-2 text-sm uppercase cursor-not-allowed"
+              />
+              <button
+                type="button"
+                disabled
+                className="rounded-xl border border-[#D8CEBF] bg-[#F6F2EA] px-4 py-2 text-xs font-extrabold text-[#6A5D5A] cursor-not-allowed"
+              >
+                Cek
+              </button>
             </div>
           </div>
           <div>

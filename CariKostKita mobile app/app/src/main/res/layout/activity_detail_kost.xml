@@ -840,6 +840,15 @@
                     android:text="Ajukan Booking Kamar" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_detail_waitlist"
+                    style="@style/Button.CariKost.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Kabari Jika Tersedia"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_detail_compare"
                     style="@style/Button.CariKost.Outlined"
                     android:layout_width="match_parent"
