@@ -201,7 +201,7 @@ def _enrich_contracts(
         pass
     try:
         if user_ids:
-            u_rows = db.table("users").select("id,name,email,phone,whatsapp").in_("id", user_ids).execute().data or []
+            u_rows = db.table("users").select("id,name,email,phone,no_hp").in_("id", user_ids).execute().data or []
             users_map = {int(u["id"]): u for u in u_rows}
     except Exception:
         pass
@@ -250,9 +250,9 @@ def _enrich_contracts(
         item["room_name"] = room.get("name") or "Unit Sewa Standar"
         item["room_type"] = room.get("room_type") or "-"
         item["tenant_name"] = tenant.get("name") or f"Penghuni #{row['pencari_id']}"
-        item["tenant_phone"] = tenant.get("whatsapp") or tenant.get("phone") or "-"
+        item["tenant_phone"] = tenant.get("phone") or tenant.get("no_hp") or "-"
         item["owner_name"] = owner.get("name") or f"Pemilik #{row['owner_id']}"
-        item["owner_phone"] = owner.get("whatsapp") or owner.get("phone") or "-"
+        item["owner_phone"] = owner.get("phone") or owner.get("no_hp") or "-"
         item["viewer_role"] = "owner" if int(row["owner_id"]) == caller_id else "seeker"
         item["days_remaining"] = days_remaining
         item["due_stage"] = due_stage
@@ -347,9 +347,9 @@ def create_or_update_contract_from_booking(
             "message": "Kontrak sewa sudah aktif untuk booking ini.",
         }
 
-    kost_rows = db.table("kosts").select("id,name,rules").eq("id", booking["kost_id"]).limit(1).execute().data or []
+    kost_rows = db.table("kosts").select("id,name,aturan").eq("id", booking["kost_id"]).limit(1).execute().data or []
     kost_info = kost_rows[0] if kost_rows else {}
-    rules_snapshot = _normalize_rules(kost_info.get("rules"))
+    rules_snapshot = _normalize_rules(kost_info.get("aturan"))
 
     owner_rows = db.table("users").select("id,name").eq("id", user_id).limit(1).execute().data or []
     owner_name = owner_rows[0].get("name") if owner_rows else f"Pemilik #{user_id}"

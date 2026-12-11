@@ -308,7 +308,7 @@ public class ContractDetailActivity extends AppCompatActivity {
 
         boolean isOwner = "owner".equals(scope);
         boolean canSign = !isOwner && "MENUNGGU_TTD_PENGHUNI".equals(status);
-        boolean canRenew = !isOwner && ("AKTIF".equals(status) || "PERLU_PERPANJANGAN".equals(status));
+        boolean canRenew = !isOwner && ("AKTIF".equals(status) || "MENUNGGU_PERPANJANGAN".equals(status));
 
         cardSignature.setVisibility(canSign ? View.VISIBLE : View.GONE);
         sectionSeekerRenewal.setVisibility(canRenew ? View.VISIBLE : View.GONE);
@@ -318,7 +318,7 @@ public class ContractDetailActivity extends AppCompatActivity {
             for (JsonElement el : c.getAsJsonArray("renewals")) {
                 if (!el.isJsonObject()) continue;
                 JsonObject r = el.getAsJsonObject();
-                if ("MENUNGGU_KEPUTUSAN_PEMILIK".equals(getStr(r, "status", ""))) {
+                if ("MENUNGGU_PEMILIK".equals(getStr(r, "status", ""))) {
                     pendingRenewalId = getLong(r, "id", -1);
                     tvOwnerRenewalInfo.setText("Pengajuan: " + getStr(r, "action_type", "")
                             + ("EXTEND".equals(getStr(r, "action_type", "")) ? " (+" + getLong(r, "additional_months", 1) + " bln)" : "")

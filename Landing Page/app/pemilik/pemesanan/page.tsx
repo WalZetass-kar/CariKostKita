@@ -527,7 +527,7 @@ function PemilikPemesananInner() {
             <div className="space-y-3">
               {contracts.map((ct) => {
                 const pendingRenewal =
-                  (ct.renewals || []).find((r) => r.status === 'MENUNGGU_KEPUTUSAN_PEMILIK') || null;
+                  (ct.renewals || []).find((r) => r.status === 'MENUNGGU_PEMILIK') || null;
                 return (
                   <article
                     key={ct.id}

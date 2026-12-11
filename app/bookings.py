@@ -114,7 +114,7 @@ def _enrich_rows(
         try:
             u_rows = (
                 db.table("users")
-                .select("id,name,phone,whatsapp")
+                .select("id,name,phone,no_hp")
                 .in_("id", user_ids)
                 .execute()
                 .data
@@ -152,7 +152,7 @@ def _enrich_rows(
         row["nama_kamar"] = room_map.get(rid) if rid is not None else None
         row["nama_pencari"] = user_map.get(pid, {}).get("name") if pid is not None else None
         row["telepon_pencari"] = (
-            user_map.get(pid, {}).get("whatsapp") or user_map.get(pid, {}).get("phone")
+            user_map.get(pid, {}).get("phone") or user_map.get(pid, {}).get("no_hp")
             if pid is not None
             else None
         )
@@ -640,7 +640,7 @@ def verify_invoice(
     try:
         u_rows = (
             context.database.table("users")
-            .select("id,name,phone,whatsapp")
+            .select("id,name,phone,no_hp")
             .eq("id", invoice["pencari_id"])
             .execute()
             .data
@@ -656,7 +656,7 @@ def verify_invoice(
             "kost_id": int(invoice["kost_id"]),
             "room_id": invoice.get("room_id"),
             "name": seeker.get("name") or f"Penghuni #{invoice['pencari_id']}",
-            "phone": seeker.get("whatsapp") or seeker.get("phone") or "-",
+            "phone": seeker.get("phone") or seeker.get("no_hp") or "-",
             "due_date": due_day,
             "rent_price": float(invoice.get("amount") or 0),
             "payment_status": "LUNAS",
@@ -703,7 +703,7 @@ def get_booking_contract(
     room_info: dict[str, Any] = {}
     users_map: dict[int, dict[str, Any]] = {}
     try:
-        k_rows = db.table("kosts").select("id,name,address,district,city,rules").eq("id", booking["kost_id"]).execute().data or []
+        k_rows = db.table("kosts").select("id,name,address,district,city,aturan").eq("id", booking["kost_id"]).execute().data or []
         if k_rows:
             kost_info = k_rows[0]
     except Exception:
@@ -718,7 +718,7 @@ def get_booking_contract(
     try:
         u_rows = (
             db.table("users")
-            .select("id,name,phone,whatsapp")
+            .select("id,name,phone,no_hp")
             .in_("id", [int(booking["pencari_id"]), int(booking["owner_id"])])
             .execute()
             .data
@@ -740,14 +740,14 @@ def get_booking_contract(
         "room_name": room_info.get("name") or "Unit Sewa Standar",
         "room_type": room_info.get("room_type") or "-",
         "tenant_name": tenant.get("name") or f"Penghuni #{booking['pencari_id']}",
-        "tenant_phone": tenant.get("whatsapp") or tenant.get("phone") or "-",
+        "tenant_phone": tenant.get("phone") or tenant.get("no_hp") or "-",
         "owner_name": owner.get("name") or f"Pemilik #{booking['owner_id']}",
-        "owner_phone": owner.get("whatsapp") or owner.get("phone") or "-",
+        "owner_phone": owner.get("phone") or owner.get("no_hp") or "-",
         "check_in_date": str(booking["check_in_date"]),
         "duration_months": int(booking.get("duration_months") or 1),
         "monthly_price": float(booking.get("monthly_price") or 0),
         "deposit_amount": float(booking.get("deposit_amount") or 0),
-        "rules": kost_info.get("rules") or [],
+        "rules": kost_info.get("aturan") or [],
         "signed_at": booking.get("updated_at") or booking.get("created_at"),
     }
 

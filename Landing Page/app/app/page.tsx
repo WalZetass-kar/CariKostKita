@@ -131,7 +131,7 @@ export default function AppHomePage() {
             cList.filter(
               (c) =>
                 c.status === 'MENUNGGU_TTD_PENGHUNI' ||
-                c.status === 'PERLU_PERPANJANGAN' ||
+                c.status === 'MENUNGGU_PERPANJANGAN' ||
                 c.due_stage === 'H-7' ||
                 c.due_stage === 'H-3' ||
                 c.due_stage === 'LEWAT'

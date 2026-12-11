@@ -11,6 +11,19 @@ import main as app_main
 from app.auth import AuthenticatedContext, get_authenticated_context
 
 
+_REAL_SCHEMA: dict[str, set[str]] = {
+    "users": {"id", "email", "password_hash", "name", "role", "no_hp", "phone", "avatar_url", "bio", "is_active", "verification_status", "status", "pengajuan_at", "ktp_path", "catatan_revisi", "auth_provider", "created_at", "updated_at"},
+    "kosts": {"id", "owner_id", "name", "address", "description", "no_whatsapp", "latitude", "longitude", "status", "verification_status", "province", "city", "district", "village", "total_kamar", "kamar_tersedia", "thumbnail_url", "image_urls", "facilities", "gender_type", "price_min", "price_max", "rating_avg", "rating_count", "created_at", "updated_at", "catatan_revisi", "patokan", "ukuran_kamar", "deposit", "minimal_sewa_bulan", "biaya_tambahan", "aturan"},
+    "rooms": {"id", "kost_id", "name", "room_type", "price", "status", "created_at"},
+    "bookings": {"id", "kost_id", "room_id", "pencari_id", "owner_id", "check_in_date", "duration_months", "monthly_price", "deposit_amount", "total_amount", "status", "notes", "owner_note", "created_at", "updated_at", "voucher_code", "discount_amount"},
+    "tenants": {"id", "kost_id", "room_id", "user_id", "name", "phone", "start_date", "due_date", "rent_price", "payment_status", "notes", "created_at", "updated_at"},
+    "invoices": {"id", "booking_id", "tenant_id", "kost_id", "room_id", "pencari_id", "owner_id", "invoice_number", "amount", "due_date", "payment_method", "payment_proof_url", "payment_note", "status", "paid_at", "verified_by", "verified_at", "created_at", "updated_at", "voucher_code", "discount_amount"},
+    "notifications": {"id", "user_id", "title", "message", "type", "is_read", "data", "created_at"},
+    "lease_contracts": {"id", "booking_id", "tenant_id", "kost_id", "room_id", "pencari_id", "owner_id", "contract_number", "start_date", "end_date", "duration_months", "monthly_price", "deposit_amount", "rules_snapshot", "custom_terms", "owner_signed_at", "owner_signature_name", "tenant_signed_at", "tenant_signature_data", "document_hash", "status", "reminder_h7_sent_at", "reminder_h3_sent_at", "created_at", "updated_at"},
+    "lease_renewals": {"id", "contract_id", "booking_id", "requested_by", "action_type", "additional_months", "requested_end_date", "notes", "status", "owner_note", "decided_by", "decided_at", "created_at", "updated_at"},
+}
+
+
 class _FakeTableQuery:
     def __init__(self, db: "_FakeDB", table_name: str) -> None:
         self._db = db
@@ -24,8 +37,13 @@ class _FakeTableQuery:
         self._op: str = "select"
         self._payload: Any = None
 
-    def select(self, *_args: Any, **_kwargs: Any) -> "_FakeTableQuery":
+    def select(self, cols: str = "*", **_kwargs: Any) -> "_FakeTableQuery":
         self._op = "select"
+        if cols != "*" and self._table_name in _REAL_SCHEMA:
+            requested = {c.strip() for c in cols.split(",") if c.strip()}
+            unknown = requested - _REAL_SCHEMA[self._table_name]
+            if unknown:
+                raise AssertionError(f"Unknown column(s) {unknown} on table {self._table_name}")
         return self
 
     def insert(self, payload: dict[str, Any]) -> "_FakeTableQuery":
@@ -123,9 +141,9 @@ def _seed_db() -> _FakeDB:
     today = date.today()
     return _FakeDB({
         "users": [
-            {"id": 10, "name": "Ibu Sari", "email": "owner@kost.id", "role": "owner", "whatsapp": "0811111"},
-            {"id": 20, "name": "Budi Santoso", "email": "budi@mail.id", "role": "user", "whatsapp": "0822222"},
-            {"id": 30, "name": "Orang Lain", "email": "other@mail.id", "role": "user", "whatsapp": "0833333"},
+            {"id": 10, "name": "Ibu Sari", "email": "owner@kost.id", "role": "owner", "no_hp": "0811111"},
+            {"id": 20, "name": "Budi Santoso", "email": "budi@mail.id", "role": "user", "no_hp": "0822222"},
+            {"id": 30, "name": "Orang Lain", "email": "other@mail.id", "role": "user", "no_hp": "0833333"},
         ],
         "kosts": [
             {
@@ -133,7 +151,7 @@ def _seed_db() -> _FakeDB:
                 "owner_id": 10,
                 "name": "Kost Mawar Pekanbaru",
                 "address": "Jl. Merpati No. 5",
-                "rules": ["Dilarang merokok di kamar", "Jam malam 23.00 WIB"],
+                "aturan": ["Dilarang merokok di kamar", "Jam malam 23.00 WIB"],
                 "total_kamar": 1,
                 "kamar_tersedia": 0,
             }
