@@ -174,6 +174,59 @@ export interface SurveyItem {
   checked_in_at?: string | null;
 }
 
+export interface LeaseRenewalItem {
+  id: number;
+  contract_id: number;
+  booking_id: number;
+  requested_by: number;
+  action_type: 'EXTEND' | 'CHECKOUT';
+  additional_months: number;
+  requested_end_date?: string | null;
+  notes?: string | null;
+  status: string;
+  owner_note?: string | null;
+  decided_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface LeaseContractItem {
+  id: number;
+  booking_id: number;
+  tenant_id?: number | null;
+  kost_id: number;
+  room_id?: number | null;
+  pencari_id: number;
+  owner_id: number;
+  contract_number: string;
+  start_date: string;
+  end_date: string;
+  duration_months: number;
+  monthly_price: number;
+  deposit_amount: number;
+  rules_snapshot?: string[];
+  custom_terms?: string | null;
+  owner_signed_at?: string | null;
+  owner_signature_name?: string | null;
+  tenant_signed_at?: string | null;
+  tenant_signature_data?: string | null;
+  document_hash?: string | null;
+  status: string;
+  reminder_h7_sent_at?: string | null;
+  reminder_h3_sent_at?: string | null;
+  kost_name?: string | null;
+  kost_address?: string | null;
+  room_name?: string | null;
+  room_type?: string | null;
+  tenant_name?: string | null;
+  tenant_phone?: string | null;
+  owner_name?: string | null;
+  owner_phone?: string | null;
+  viewer_role?: 'seeker' | 'owner';
+  days_remaining?: number | null;
+  due_stage?: 'H-7' | 'H-3' | 'LEWAT' | null;
+  renewals?: LeaseRenewalItem[];
+}
+
 export interface SurveySlotItem {
   id: number;
   owner_id: number;

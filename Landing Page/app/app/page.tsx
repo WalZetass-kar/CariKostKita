@@ -2,14 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Heart, MessageSquare, CalendarCheck, Bell, ArrowRight, MapPin, LocateFixed, Users } from 'lucide-react';
+import { Heart, MessageSquare, CalendarCheck, Bell, ArrowRight, MapPin, LocateFixed, Users, FileText } from 'lucide-react';
 import { useAuth } from '@/components/providers/AppProviders';
 import { SearchWidget } from '@/components/kost/SearchWidget';
 import { KostCard } from '@/components/kost/KostCard';
 import { PortalWelcomeBanner } from '@/components/layout/PortalWelcomeBanner';
 import { CardSkeleton, StatCard, StatGridSkeleton } from '@/components/ui/Primitives';
 import { calculateHaversineKm } from '@/lib/slug';
-import type { BookingItem, KostItem, NotificationItem, SurveyItem } from '@/lib/types';
+import type { BookingItem, KostItem, LeaseContractItem, NotificationItem, SurveyItem } from '@/lib/types';
 
 const DEFAULT_ANCHOR = { lat: 0.5071, lng: 101.4478, isUserGps: false };
 
@@ -25,6 +25,7 @@ export default function AppHomePage() {
   const [surveysCount, setSurveysCount] = useState(0);
   const [unreadNotif, setUnreadNotif] = useState(0);
   const [recentNotifs, setRecentNotifs] = useState<NotificationItem[]>([]);
+  const [alertContracts, setAlertContracts] = useState<LeaseContractItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingStats, setLoadingStats] = useState(true);
 
@@ -89,11 +90,12 @@ export default function AppHomePage() {
 
     async function loadStats() {
       try {
-        const [favRes, bookRes, survRes, notifRes] = await Promise.all([
+        const [favRes, bookRes, survRes, notifRes, contractRes] = await Promise.all([
           fetch('/api/bff/api/v1/favorites', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
           fetch('/api/bff/api/v1/bookings?scope=seeker&page_size=20', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
           fetch('/api/bff/api/v1/surveys?scope=seeker&page_size=20', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
           fetch('/api/bff/api/v1/notifications?page_size=5', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
+          fetch('/api/bff/api/v1/contracts?scope=seeker&page_size=20', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         ]);
         if (!active) return;
 
@@ -120,6 +122,21 @@ export default function AppHomePage() {
           const nList = Array.isArray(nJson?.data) ? (nJson.data as NotificationItem[]) : [];
           setRecentNotifs(nList);
           setUnreadNotif(nList.filter((n) => !n.is_read).length);
+        }
+
+        if (contractRes && contractRes.ok) {
+          const cJson = await contractRes.json();
+          const cList = Array.isArray(cJson?.data) ? (cJson.data as LeaseContractItem[]) : [];
+          setAlertContracts(
+            cList.filter(
+              (c) =>
+                c.status === 'MENUNGGU_TTD_PENGHUNI' ||
+                c.status === 'PERLU_PERPANJANGAN' ||
+                c.due_stage === 'H-7' ||
+                c.due_stage === 'H-3' ||
+                c.due_stage === 'LEWAT'
+            )
+          );
         }
       } finally {
         if (active) setLoadingStats(false);
@@ -183,6 +200,33 @@ export default function AppHomePage() {
           <SearchWidget targetPath="/app/cari" variant="wide" />
         </div>
       </div>
+
+      {!loadingStats && alertContracts.length > 0 && (
+        <section className="rounded-2xl border border-[#E8C589] bg-[#FCFAF5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF2F2] text-[#790F13]">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold text-[#261B19]">
+                {alertContracts[0].status === 'MENUNGGU_TTD_PENGHUNI'
+                  ? `Kontrak ${alertContracts[0].contract_number} menunggu tanda tangan Anda`
+                  : `Jatuh tempo kontrak ${alertContracts[0].contract_number} (${alertContracts[0].due_stage || 'Segera'})`}
+              </p>
+              <p className="text-xs text-[#5C4E4B] mt-0.5">
+                {alertContracts.length} kontrak sewa membutuhkan tanda tangan digital atau konfirmasi perpanjangan.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/app/kontrak"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#790F13] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#5E0A0D]"
+          >
+            Buka Kontrak Saya
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      )}
 
       {/* KPI Summary */}
       {loadingStats ? (

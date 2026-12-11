@@ -1,5 +1,6 @@
 package com.carikostkita.ui.booking;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
@@ -253,39 +254,10 @@ public class MyKostActivity extends AppCompatActivity {
             Toast.makeText(this, "Kontrak aktif tidak ditemukan.", Toast.LENGTH_SHORT).show();
             return;
         }
-        pbLoading.setVisibility(View.VISIBLE);
-        bookingService.getBookingContract(activeBookingId).enqueue(new Callback<JsonObject>() {
-            @Override
-            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
-                if (isFinishing()) return;
-                pbLoading.setVisibility(View.GONE);
-                if (!response.isSuccessful() || response.body() == null
-                        || !response.body().has("data") || !response.body().get("data").isJsonObject()) {
-                    Toast.makeText(MyKostActivity.this, "Gagal memuat E-Contract (" + response.code() + ")", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                JsonObject c = response.body().getAsJsonObject("data");
-                String msg = "No. Kontrak: " + getStr(c, "contract_number", "-") + "\n"
-                        + "Kost: " + getStr(c, "kost_name", "-") + "\n"
-                        + "Unit: " + getStr(c, "room_name", "-") + "\n"
-                        + "Penyewa: " + getStr(c, "tenant_name", "-") + "\n"
-                        + "Pemilik: " + getStr(c, "owner_name", "-") + "\n"
-                        + "Mulai Sewa: " + getStr(c, "check_in_date", "-") + "\n"
-                        + "Sewa/Bulan: " + FormatUtil.formatRupiah(Math.round(c.has("monthly_price") ? c.get("monthly_price").getAsDouble() : 0));
-                new MaterialAlertDialogBuilder(MyKostActivity.this)
-                        .setTitle("E-Contract Sewa Kost")
-                        .setMessage(msg)
-                        .setPositiveButton("Tutup", null)
-                        .show();
-            }
-
-            @Override
-            public void onFailure(Call<JsonObject> call, Throwable t) {
-                if (isFinishing()) return;
-                pbLoading.setVisibility(View.GONE);
-                Toast.makeText(MyKostActivity.this, "Koneksi gagal: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+        Intent intent = new Intent(this, ContractDetailActivity.class);
+        intent.putExtra(ContractDetailActivity.EXTRA_BOOKING_ID, activeBookingId);
+        intent.putExtra(ContractDetailActivity.EXTRA_SCOPE, "seeker");
+        startActivity(intent);
     }
 
     private View makeSimpleCard(String title, String subtitle) {

@@ -731,27 +731,52 @@ def get_booking_contract(
     tenant = users_map.get(int(booking["pencari_id"]), {})
     owner = users_map.get(int(booking["owner_id"]), {})
 
-    return {
-        "data": {
-            "contract_number": f"CKK-CTR-{booking_id:05d}",
-            "booking_id": booking_id,
-            "status": "AKTIF" if booking.get("status") == "LUNAS" else "SELESAI",
-            "kost_name": kost_info.get("name") or f"Kost #{booking['kost_id']}",
-            "kost_address": kost_info.get("address") or "-",
-            "room_name": room_info.get("name") or "Unit Sewa Standar",
-            "room_type": room_info.get("room_type") or "-",
-            "tenant_name": tenant.get("name") or f"Penghuni #{booking['pencari_id']}",
-            "tenant_phone": tenant.get("whatsapp") or tenant.get("phone") or "-",
-            "owner_name": owner.get("name") or f"Pemilik #{booking['owner_id']}",
-            "owner_phone": owner.get("whatsapp") or owner.get("phone") or "-",
-            "check_in_date": str(booking["check_in_date"]),
-            "duration_months": int(booking.get("duration_months") or 1),
-            "monthly_price": float(booking.get("monthly_price") or 0),
-            "deposit_amount": float(booking.get("deposit_amount") or 0),
-            "rules": kost_info.get("rules") or [],
-            "signed_at": booking.get("updated_at") or booking.get("created_at"),
-        }
+    contract_payload: dict[str, Any] = {
+        "contract_number": f"CKK-CTR-{booking_id:05d}",
+        "booking_id": booking_id,
+        "status": "AKTIF" if booking.get("status") == "LUNAS" else "SELESAI",
+        "kost_name": kost_info.get("name") or f"Kost #{booking['kost_id']}",
+        "kost_address": kost_info.get("address") or "-",
+        "room_name": room_info.get("name") or "Unit Sewa Standar",
+        "room_type": room_info.get("room_type") or "-",
+        "tenant_name": tenant.get("name") or f"Penghuni #{booking['pencari_id']}",
+        "tenant_phone": tenant.get("whatsapp") or tenant.get("phone") or "-",
+        "owner_name": owner.get("name") or f"Pemilik #{booking['owner_id']}",
+        "owner_phone": owner.get("whatsapp") or owner.get("phone") or "-",
+        "check_in_date": str(booking["check_in_date"]),
+        "duration_months": int(booking.get("duration_months") or 1),
+        "monthly_price": float(booking.get("monthly_price") or 0),
+        "deposit_amount": float(booking.get("deposit_amount") or 0),
+        "rules": kost_info.get("rules") or [],
+        "signed_at": booking.get("updated_at") or booking.get("created_at"),
     }
+
+    try:
+        lc_rows = (
+            db.table("lease_contracts")
+            .select("id,end_date,document_hash,tenant_signed_at,custom_terms,status")
+            .eq("booking_id", booking_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if lc_rows:
+            lc = lc_rows[0]
+            contract_payload["contract_id"] = lc.get("id")
+            contract_payload["end_date"] = lc.get("end_date")
+            contract_payload["document_hash"] = lc.get("document_hash")
+            contract_payload["tenant_signed_at"] = lc.get("tenant_signed_at")
+            contract_payload["custom_terms"] = lc.get("custom_terms")
+            contract_payload["status_v2"] = lc.get("status")
+            if lc.get("end_date"):
+                contract_payload["days_remaining"] = (
+                    date.fromisoformat(str(lc["end_date"])[:10]) - date.today()
+                ).days
+    except Exception:
+        pass
+
+    return {"data": contract_payload}
 
 
 @router.post("/bookings/{booking_id}/generate-next-invoice", status_code=status.HTTP_201_CREATED)

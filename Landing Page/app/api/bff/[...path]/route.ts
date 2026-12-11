@@ -20,6 +20,7 @@ const PRIVATE_PREFIXES = [
   'api/v1/favorites',
   'api/v1/chats',
   'api/v1/bookings',
+  'api/v1/contracts',
   'api/v1/invoices',
   'api/v1/surveys',
   'api/v1/notifications',

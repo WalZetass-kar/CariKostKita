@@ -2,14 +2,18 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { CheckCircle2, XCircle, QrCode } from 'lucide-react';
-import type { BookingItem, InvoiceItem, SurveyItem, SurveySlotItem } from '@/lib/types';
+import { CheckCircle2, XCircle, QrCode, FileText, Bell } from 'lucide-react';
+import type { BookingItem, InvoiceItem, LeaseContractItem, SurveyItem, SurveySlotItem } from '@/lib/types';
 import { formatDateId, formatRupiah } from '@/lib/slug';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { useToast } from '@/components/providers/AppProviders';
 import { EmptyState, ListRowSkeleton, LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
 
-type PemesananTab = 'bookings' | 'invoices' | 'surveys';
+type PemesananTab = 'bookings' | 'invoices' | 'surveys' | 'contracts';
+
+function formatRupiahStrict(amount: number): string {
+  return `Rp ${Math.max(0, Math.round(Number(amount || 0))).toLocaleString('id-ID')}`;
+}
 
 function formatLocalDateTimeInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -20,12 +24,23 @@ function PemilikPemesananInner() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
   const resolvedTab: PemesananTab =
-    tabParam === 'invoices' ? 'invoices' : tabParam === 'surveys' ? 'surveys' : 'bookings';
+    tabParam === 'invoices'
+      ? 'invoices'
+      : tabParam === 'surveys'
+        ? 'surveys'
+        : tabParam === 'contracts'
+          ? 'contracts'
+          : 'bookings';
 
   const { toast } = useToast();
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [surveys, setSurveys] = useState<SurveyItem[]>([]);
+  const [contracts, setContracts] = useState<LeaseContractItem[]>([]);
+  const [contractBookingId, setContractBookingId] = useState<number | ''>('');
+  const [contractCustomTerms, setContractCustomTerms] = useState('');
+  const [issuingContract, setIssuingContract] = useState(false);
+  const [runningReminders, setRunningReminders] = useState(false);
   const [ownerKosts, setOwnerKosts] = useState<{ id: number; name?: string; nama_kost?: string }[]>([]);
   const [slots, setSlots] = useState<SurveySlotItem[]>([]);
   const [slotKostId, setSlotKostId] = useState<number | ''>('');
@@ -56,11 +71,12 @@ function PemilikPemesananInner() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, iRes, sRes, kRes] = await Promise.all([
+      const [bRes, iRes, sRes, kRes, cRes] = await Promise.all([
         fetch('/api/bff/api/v1/bookings?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/invoices?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/surveys?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
         fetch('/api/bff/api/v1/me/owner-kosts?page_size=100', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
+        fetch('/api/bff/api/v1/contracts?scope=owner&page_size=50', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null),
       ]);
       if (bRes?.ok) {
         const bj = await bRes.json();
@@ -80,6 +96,10 @@ function PemilikPemesananInner() {
         setOwnerKosts(nextKosts);
         const firstId = nextKosts[0]?.id ? Number(nextKosts[0].id) : '';
         setSlotKostId((prev) => prev || firstId);
+      }
+      if (cRes?.ok) {
+        const cj = await cRes.json();
+        setContracts(Array.isArray(cj?.data) ? cj.data : []);
       }
     } finally {
       setLoading(false);
@@ -222,6 +242,72 @@ function PemilikPemesananInner() {
     }
   };
 
+  const issueContractDraft = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!contractBookingId) {
+      toast({ title: 'Pilih booking yang disetujui terlebih dahulu', kind: 'error' });
+      return;
+    }
+    setIssuingContract(true);
+    try {
+      await bffFetch(`/api/bff/api/v1/contracts/from-booking/${contractBookingId}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          custom_terms: contractCustomTerms.trim() || null,
+        }),
+      });
+      setContractCustomTerms('');
+      setContractBookingId('');
+      toast({ title: 'Draf kontrak digital diterbitkan', kind: 'success' });
+      await loadAll();
+    } catch (err) {
+      toast({ title: err instanceof ApiClientError ? err.message : 'Gagal menerbitkan draf kontrak', kind: 'error' });
+    } finally {
+      setIssuingContract(false);
+    }
+  };
+
+  const decideRenewal = async (renewalId: number, decision: 'DISETUJUI' | 'DITOLAK') => {
+    try {
+      await bffFetch(`/api/bff/api/v1/contracts/renewals/${renewalId}/decision`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision }),
+      });
+      toast({
+        title: decision === 'DISETUJUI' ? 'Pengajuan kontrak disetujui' : 'Pengajuan kontrak ditolak',
+        kind: 'success',
+      });
+      await loadAll();
+    } catch (err) {
+      toast({ title: err instanceof ApiClientError ? err.message : 'Gagal memproses pengajuan kontrak', kind: 'error' });
+    }
+  };
+
+  const runDueReminders = async () => {
+    setRunningReminders(true);
+    try {
+      const res = await bffFetch<{ checked?: number; sent_h7?: number; sent_h3?: number }>(
+        '/api/bff/api/v1/contracts/reminders/run',
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      toast({
+        title: `Pemeriksaan jatuh tempo selesai (${res.sent_h7 || 0} H-7, ${res.sent_h3 || 0} H-3)`,
+        kind: 'success',
+      });
+      await loadAll();
+    } catch (err) {
+      toast({ title: err instanceof ApiClientError ? err.message : 'Gagal menjalankan pengingat', kind: 'error' });
+    } finally {
+      setRunningReminders(false);
+    }
+  };
+
+  const contractableBookings = bookings.filter(
+    (bk) =>
+      ['MENUNGGU_PEMBAYARAN', 'MENUNGGU_VERIFIKASI', 'LUNAS'].includes(bk.status) &&
+      !contracts.some((ct) => ct.booking_id === bk.id && ct.status !== 'BERAKHIR')
+  );
+
   const minSlotStart = formatLocalDateTimeInput(new Date(Date.now() + 60_000));
   const minSlotEnd = slotStart || minSlotStart;
 
@@ -236,10 +322,15 @@ function PemilikPemesananInner() {
             title: `Permintaan & Slot Survei (${surveys.length})`,
             subtitle: 'Kelola slot jadwal survei tersedia, validasi check-in QR, serta konfirmasi kunjungan.',
           }
-        : {
-            title: `Booking Masuk (${bookings.length})`,
-            subtitle: 'Tinjau pengajuan sewa kamar dan setujui pembuatan tagihan penyewa.',
-          };
+        : resolvedTab === 'contracts'
+          ? {
+              title: `Kontrak & Jatuh Tempo (${contracts.length})`,
+              subtitle: 'Terbitkan draf kontrak digital, pantau tenggat sewa H-7/H-3, dan putuskan pengajuan perpanjangan.',
+            }
+          : {
+              title: `Booking Masuk (${bookings.length})`,
+              subtitle: 'Tinjau pengajuan sewa kamar dan setujui pembuatan tagihan penyewa.',
+            };
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -364,6 +455,146 @@ function PemilikPemesananInner() {
             ))}
           </div>
         )
+      ) : resolvedTab === 'contracts' ? (
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="h-4 w-4 shrink-0 text-[#790F13]" />
+                <h2 className="text-sm font-extrabold text-[#261B19]">Terbitkan Draf E-Contract &amp; Pengingat</h2>
+              </div>
+              <button
+                type="button"
+                disabled={runningReminders}
+                onClick={runDueReminders}
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-[#E8C589] bg-white px-4 py-2 text-xs font-extrabold text-[#790F13] hover:bg-[#FDF2F2] disabled:opacity-60"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {runningReminders ? 'Memeriksa...' : 'Cek & Kirim Pengingat H-7/H-3'}
+              </button>
+            </div>
+
+            <form onSubmit={issueContractDraft} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div className="min-w-0">
+                <label htmlFor="contract-booking-select" className="block text-[11px] font-bold text-[#5C4E4B] mb-1">
+                  Booking Siap Dikontrak
+                </label>
+                <select
+                  id="contract-booking-select"
+                  value={contractBookingId}
+                  onChange={(e) => setContractBookingId(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full min-h-[44px] rounded-xl border border-[#D8CBB8] bg-white px-3 text-xs font-semibold text-[#261B19]"
+                >
+                  <option value="">
+                    {contractableBookings.length === 0 ? 'Tidak ada booking siap kontrak' : 'Pilih booking...'}
+                  </option>
+                  {contractableBookings.map((bk) => (
+                    <option key={bk.id} value={bk.id}>
+                      {bk.nama_kost || `Kost #${bk.kost_id}`} - {bk.nama_pencari || `Penghuni #${bk.pencari_id}`} ({bk.duration_months} bln)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="contract-custom-terms" className="block text-[11px] font-bold text-[#5C4E4B] mb-1">
+                  Catatan Tata Tertib Tambahan (Opsional)
+                </label>
+                <input
+                  id="contract-custom-terms"
+                  type="text"
+                  value={contractCustomTerms}
+                  onChange={(e) => setContractCustomTerms(e.target.value)}
+                  placeholder="Contoh: Jam berkunjung maksimal pukul 22.00 WIB"
+                  className="w-full min-h-[44px] rounded-xl border border-[#D8CBB8] bg-white px-3 text-xs text-[#261B19]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={issuingContract || !contractBookingId}
+                className="min-h-[44px] w-full rounded-xl bg-[#790F13] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#5E0A0D] disabled:opacity-50"
+              >
+                {issuingContract ? 'Menerbitkan...' : 'Terbitkan Draf E-Contract'}
+              </button>
+            </form>
+          </section>
+
+          {contracts.length === 0 ? (
+            <EmptyState
+              title="Belum Ada Kontrak Sewa Digital"
+              description="Terbitkan draf kontrak dari booking yang disetujui agar penghuni dapat menandatangani secara digital."
+            />
+          ) : (
+            <div className="space-y-3">
+              {contracts.map((ct) => {
+                const pendingRenewal =
+                  (ct.renewals || []).find((r) => r.status === 'MENUNGGU_KEPUTUSAN_PEMILIK') || null;
+                return (
+                  <article
+                    key={ct.id}
+                    className="rounded-2xl border border-[#E8E0D5] bg-white p-5 space-y-3"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-extrabold text-[#790F13]">{ct.contract_number}</span>
+                          <StatusBadge status={ct.status} />
+                          {ct.due_stage && <StatusBadge status={ct.due_stage} />}
+                        </div>
+                        <p className="text-base font-extrabold text-[#261B19] break-words">
+                          {ct.kost_name || `Kost #${ct.kost_id}`} - {ct.tenant_name || `Penghuni #${ct.pencari_id}`}
+                        </p>
+                        <p className="text-xs text-[#5C4E4B]">
+                          Periode {formatDateId(ct.start_date)} s.d. {formatDateId(ct.end_date)} ({ct.duration_months} bln) · Sewa{' '}
+                          <strong className="text-[#790F13]">{formatRupiahStrict(ct.monthly_price)}</strong>/bln
+                          {ct.days_remaining != null && (
+                            <> · Sisa {ct.days_remaining >= 0 ? `${ct.days_remaining} hari` : `lewat ${Math.abs(ct.days_remaining)} hari`}</>
+                          )}
+                        </p>
+                        {ct.document_hash && (
+                          <p className="text-[11px] font-mono text-[#6A5D5A] break-all">
+                            SHA-256: {ct.document_hash.slice(0, 24)}...
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {pendingRenewal && (
+                      <div className="rounded-xl border border-[#E8C589] bg-[#FCFAF5] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-[#261B19]">
+                            Pengajuan Penghuni:{' '}
+                            {pendingRenewal.action_type === 'EXTEND'
+                              ? `Perpanjang Sewa (+${pendingRenewal.additional_months} bulan)`
+                              : 'Ajukan Berhenti Sewa (Check-out)'}
+                          </p>
+                          {pendingRenewal.notes && (
+                            <p className="text-xs text-[#5C4E4B] mt-0.5 break-words">{pendingRenewal.notes}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                          <button
+                            type="button"
+                            onClick={() => decideRenewal(pendingRenewal.id, 'DISETUJUI')}
+                            className="min-h-[44px] flex-1 sm:flex-initial rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-800"
+                          >
+                            Setujui
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => decideRenewal(pendingRenewal.id, 'DITOLAK')}
+                            className="min-h-[44px] flex-1 sm:flex-initial rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-extrabold text-red-700 hover:bg-red-100"
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       ) : (
         <div className="space-y-4">
           <section className="rounded-2xl border border-[#E8E0D5] bg-[#FCFAF5] p-4 sm:p-5 space-y-4">

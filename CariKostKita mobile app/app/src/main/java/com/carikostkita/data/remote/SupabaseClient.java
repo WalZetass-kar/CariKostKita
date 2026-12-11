@@ -250,6 +250,10 @@ public class SupabaseClient {
         return apiRetrofit.create(FastApiBookingService.class);
     }
 
+    public FastApiContractService createContractService() {
+        return apiRetrofit.create(FastApiContractService.class);
+    }
+
     public FastApiSettingsService createSettingsService() {
         return apiRetrofit.create(FastApiSettingsService.class);
     }

@@ -264,6 +264,8 @@ public class BookingListActivity extends AppCompatActivity {
                         this, "Buat Tagihan Bulan Berikutnya?",
                         "Tagihan sewa baru untuk periode berikutnya akan diterbitkan kepada penyewa.",
                         "Ya, Buat Tagihan", () -> generateNextInvoice(bookingId)));
+            } else if ("MENUNGGU_PEMBAYARAN".equals(status) || "MENUNGGU_VERIFIKASI".equals(status)) {
+                addButton(actions, "E-Contract", false, v -> showContractDialog(bookingId));
             }
         } else {
             if (invoice != null && ("BELUM_BAYAR".equals(getStr(invoice, "status", ""))
@@ -274,7 +276,7 @@ public class BookingListActivity extends AppCompatActivity {
                     proofPicker.launch("image/*");
                 });
             }
-            if ("LUNAS".equals(status)) {
+            if ("LUNAS".equals(status) || "MENUNGGU_PEMBAYARAN".equals(status) || "MENUNGGU_VERIFIKASI".equals(status)) {
                 addButton(actions, "Lihat E-Contract", false, v -> showContractDialog(bookingId));
             }
             if ("MENUNGGU_KONFIRMASI".equals(status) || "MENUNGGU_PEMBAYARAN".equals(status)) {
@@ -352,42 +354,10 @@ public class BookingListActivity extends AppCompatActivity {
     }
 
     private void showContractDialog(long bookingId) {
-        pbLoading.setVisibility(View.VISIBLE);
-        bookingService.getBookingContract(bookingId).enqueue(new Callback<JsonObject>() {
-            @Override
-            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
-                if (isFinishing()) return;
-                pbLoading.setVisibility(View.GONE);
-                if (!response.isSuccessful() || response.body() == null
-                        || !response.body().has("data") || !response.body().get("data").isJsonObject()) {
-                    Toast.makeText(BookingListActivity.this, "E-Contract belum tersedia (" + response.code() + ")", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                JsonObject c = response.body().getAsJsonObject("data");
-                String msg = "No. Kontrak: " + getStr(c, "contract_number", "-") + "\n"
-                        + "Status: " + getStr(c, "status", "-") + "\n\n"
-                        + "Kost: " + getStr(c, "kost_name", "-") + "\n"
-                        + "Alamat: " + getStr(c, "kost_address", "-") + "\n"
-                        + "Unit: " + getStr(c, "room_name", "-") + " (" + getStr(c, "room_type", "-") + ")\n\n"
-                        + "Penyewa: " + getStr(c, "tenant_name", "-") + " (" + getStr(c, "tenant_phone", "-") + ")\n"
-                        + "Pemilik: " + getStr(c, "owner_name", "-") + " (" + getStr(c, "owner_phone", "-") + ")\n\n"
-                        + "Mulai Sewa: " + getStr(c, "check_in_date", "-") + " (" + getLong(c, "duration_months", 1) + " bulan)\n"
-                        + "Harga/Bulan: " + FormatUtil.formatRupiah(Math.round(getDouble(c, "monthly_price", 0))) + "\n"
-                        + "Deposit: " + FormatUtil.formatRupiah(Math.round(getDouble(c, "deposit_amount", 0)));
-                new MaterialAlertDialogBuilder(BookingListActivity.this)
-                        .setTitle("E-Contract Sewa Kost")
-                        .setMessage(msg)
-                        .setPositiveButton("Tutup", null)
-                        .show();
-            }
-
-            @Override
-            public void onFailure(Call<JsonObject> call, Throwable t) {
-                if (isFinishing()) return;
-                pbLoading.setVisibility(View.GONE);
-                Toast.makeText(BookingListActivity.this, "Gagal memuat E-Contract: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+        Intent intent = new Intent(this, ContractDetailActivity.class);
+        intent.putExtra(ContractDetailActivity.EXTRA_BOOKING_ID, bookingId);
+        intent.putExtra(ContractDetailActivity.EXTRA_SCOPE, scope);
+        startActivity(intent);
     }
 
     private void onProofImagePicked(Uri uri) {

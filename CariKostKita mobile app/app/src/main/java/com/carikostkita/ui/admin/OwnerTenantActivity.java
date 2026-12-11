@@ -2,6 +2,8 @@ package com.carikostkita.ui.admin;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -501,6 +503,52 @@ public class OwnerTenantActivity extends AppCompatActivity
                 "Tiket keluhan \"" + ticket.getTitle() + "\" akan diubah statusnya menjadi " + nextStatus + ".",
                 "Ya, Perbarui",
                 () -> executeUpdateTicketStatus(ticket, nextStatus));
+    }
+
+    private static final int MENU_RUN_CONTRACT_REMINDERS = 901;
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, MENU_RUN_CONTRACT_REMINDERS, 0, "Cek Jatuh Tempo Kontrak");
+        return super.onCreateOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == MENU_RUN_CONTRACT_REMINDERS) {
+            runDueContractReminders();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void runDueContractReminders() {
+        pbLoading.setVisibility(View.VISIBLE);
+        SupabaseClient.getInstance().createContractService().runDueReminders(new JsonObject()).enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (isFinishing()) return;
+                pbLoading.setVisibility(View.GONE);
+                if (response.isSuccessful() && response.body() != null) {
+                    int h7 = response.body().has("sent_h7") ? response.body().get("sent_h7").getAsInt() : 0;
+                    int h3 = response.body().has("sent_h3") ? response.body().get("sent_h3").getAsInt() : 0;
+                    Toast.makeText(OwnerTenantActivity.this,
+                            "Pengingat kontrak dikirim (" + h7 + " H-7, " + h3 + " H-3)",
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(OwnerTenantActivity.this,
+                            "Gagal memeriksa jatuh tempo (" + response.code() + ")",
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<JsonObject> call, Throwable t) {
+                if (isFinishing()) return;
+                pbLoading.setVisibility(View.GONE);
+                Toast.makeText(OwnerTenantActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void executeUpdateTicketStatus(MaintenanceTicket ticket, String nextStatus) {

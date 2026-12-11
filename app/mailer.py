@@ -280,3 +280,103 @@ async def send_login_notification_email(
         html_body=html_body,
         text_body=text_body,
     )
+
+
+async def send_contract_activated_email(
+    *,
+    to_email: str,
+    recipient_name: str,
+    contract_number: str,
+    kost_name: str,
+    start_date: str,
+    end_date: str,
+    document_hash: str,
+) -> dict[str, Any] | None:
+    """Send confirmation copy when an E-Contract is digitally signed and active."""
+    settings = get_settings()
+    site_url = settings.public_site_url.rstrip("/")
+    safe_name = html.escape(recipient_name or "Pengguna")
+    safe_number = html.escape(contract_number)
+    safe_kost = html.escape(kost_name)
+    safe_start = html.escape(start_date)
+    safe_end = html.escape(end_date)
+    safe_hash = html.escape(document_hash[:24])
+    safe_site = html.escape(site_url, quote=True)
+
+    body_html = f"""
+      <p style="margin:0 0 14px 0;">Halo <strong>{safe_name}</strong>,</p>
+      <p style="margin:0 0 16px 0;">Kontrak sewa digital (<strong>{safe_number}</strong>) untuk <strong>{safe_kost}</strong> telah ditandatangani dan berstatus <strong>AKTIF</strong>.</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="7" style="background-color:#FCFAF5;border:1px solid #E8E0D5;border-radius:10px;font-size:13px;margin-bottom:20px;">
+        <tr><td style="width:130px;font-weight:700;color:#6A5D5A;">Nomor Kontrak</td><td style="font-weight:700;">{safe_number}</td></tr>
+        <tr><td style="font-weight:700;color:#6A5D5A;">Properti</td><td>{safe_kost}</td></tr>
+        <tr><td style="font-weight:700;color:#6A5D5A;">Periode Sewa</td><td>{safe_start} s.d. {safe_end}</td></tr>
+        <tr><td style="font-weight:700;color:#6A5D5A;">Sidik SHA-256</td><td style="font-family:monospace;font-size:12px;">{safe_hash}...</td></tr>
+      </table>
+      <p style="margin:0;">
+        <a href="{safe_site}/app/kontrak" style="display:inline-block;background-color:#790F13;color:#FFFFFF;font-weight:800;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:10px;">Buka E-Contract</a>
+      </p>
+    """
+    html_body = _render_email_frame(
+        preheader=f"E-Contract {contract_number} untuk {kost_name} kini aktif.",
+        title="Kontrak Sewa Digital Aktif",
+        body_html=body_html,
+        footer_note="Simpan email ini sebagai arsip persetujuan kontrak sewa digital Anda di CariKostKita.",
+    )
+    text_body = (
+        f"Halo {recipient_name},\n\n"
+        f"Kontrak {contract_number} untuk {kost_name} telah aktif ({start_date} s.d. {end_date}).\n"
+        f"Hash verifikasi: {document_hash}\n\nLihat di {site_url}/app/kontrak"
+    )
+    return await send_email(
+        to=to_email,
+        subject=f"[CariKostKita] E-Contract Aktif: {contract_number}",
+        html_body=html_body,
+        text_body=text_body,
+    )
+
+
+async def send_lease_due_reminder_email(
+    *,
+    to_email: str,
+    recipient_name: str,
+    contract_number: str,
+    kost_name: str,
+    end_date: str,
+    days_remaining: int,
+    stage: str,
+) -> dict[str, Any] | None:
+    """Send lease expiration reminder email (H-7 / H-3)."""
+    settings = get_settings()
+    site_url = settings.public_site_url.rstrip("/")
+    safe_name = html.escape(recipient_name or "Penghuni")
+    safe_number = html.escape(contract_number)
+    safe_kost = html.escape(kost_name)
+    safe_end = html.escape(end_date)
+    safe_stage = html.escape(stage)
+    safe_site = html.escape(site_url, quote=True)
+
+    body_html = f"""
+      <p style="margin:0 0 14px 0;">Halo <strong>{safe_name}</strong>,</p>
+      <p style="margin:0 0 16px 0;">Masa sewa untuk kontrak <strong>{safe_number}</strong> di <strong>{safe_kost}</strong> tersisa <strong>{int(days_remaining)} hari</strong> (berakhir pada <strong>{safe_end}</strong>).</p>
+      <p style="margin:0 0 20px 0;color:#5C4E4B;">Silakan ajukan <strong>Perpanjangan Sewa</strong> atau konfirmasi <strong>Checkout</strong> melalui portal CariKostKita sebelum tanggal berakhir.</p>
+      <p style="margin:0;">
+        <a href="{safe_site}/app/kontrak" style="display:inline-block;background-color:#790F13;color:#FFFFFF;font-weight:800;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:10px;">Kelola Perpanjangan / Checkout</a>
+      </p>
+    """
+    html_body = _render_email_frame(
+        preheader=f"Pengingat {stage}: kontrak {kost_name} berakhir {end_date}.",
+        title=f"Pengingat Jatuh Tempo Sewa ({safe_stage})",
+        body_html=body_html,
+        footer_note="Pengingat otomatis dari modul Kontrak Sewa Digital CariKostKita.",
+    )
+    text_body = (
+        f"Halo {recipient_name},\n\n"
+        f"Pengingat {stage}: kontrak {contract_number} ({kost_name}) berakhir {end_date} "
+        f"(sisa {days_remaining} hari).\nKelola perpanjangan atau checkout di {site_url}/app/kontrak."
+    )
+    return await send_email(
+        to=to_email,
+        subject=f"[CariKostKita] Pengingat {stage} Jatuh Tempo Sewa ({kost_name})",
+        html_body=html_body,
+        text_body=text_body,
+    )

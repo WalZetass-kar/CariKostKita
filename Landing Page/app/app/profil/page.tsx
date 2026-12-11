@@ -920,6 +920,15 @@ function AppProfilInner() {
               <p className="font-bold text-[#261B19]">{String(contractData.owner_name || '-')}</p>
               <p className="text-xs mt-0.5 tabular-nums">{String(contractData.owner_phone || '-')}</p>
             </div>
+            <div className="sm:col-span-2 pt-2">
+              <Link
+                href="/app/kontrak"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5F0C0F] transition"
+              >
+                <FileText className="h-4 w-4" />
+                Buka Halaman Tanda Tangan &amp; Perpanjangan E-Contract
+              </Link>
+            </div>
           </div>
         )}
       </Modal>

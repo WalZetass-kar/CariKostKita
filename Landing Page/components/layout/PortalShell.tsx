@@ -35,6 +35,7 @@ import {
   Sparkles,
   Ticket,
   Wallet,
+  FileText,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
@@ -121,6 +122,7 @@ export function PortalShell({
         setOpenDropdowns((prev) => ({ ...prev, '/pemilik/pemesanan': true }));
         if (tabParam === 'invoices') setActiveSubTab('invoices');
         else if (tabParam === 'surveys') setActiveSubTab('surveys');
+        else if (tabParam === 'contracts') setActiveSubTab('contracts');
         else setActiveSubTab('bookings');
       }
     };
@@ -247,6 +249,7 @@ export function PortalShell({
       title: 'Aktivitas & Akun',
       items: [
         { href: '/app/chat', label: 'Chat', icon: MessageSquare, badge: unreadChats },
+        { href: '/app/kontrak', label: 'Kontrak Saya', icon: FileText },
         {
           href: '/app/profil',
           label: 'Profil & Kost Saya',
@@ -291,6 +294,7 @@ export function PortalShell({
             { href: '/pemilik/pemesanan?tab=bookings', label: 'Booking Masuk', tabKey: 'bookings', icon: CalendarCheck },
             { href: '/pemilik/pemesanan?tab=invoices', label: 'Verifikasi Tagihan', tabKey: 'invoices', icon: Receipt },
             { href: '/pemilik/pemesanan?tab=surveys', label: 'Permintaan Survei', tabKey: 'surveys', icon: Compass },
+            { href: '/pemilik/pemesanan?tab=contracts', label: 'Kontrak & Jatuh Tempo', tabKey: 'contracts', icon: FileText },
           ],
         },
         { href: '/pemilik/pesan', label: 'Pesan Masuk', icon: MessageSquare, badge: unreadChats },
