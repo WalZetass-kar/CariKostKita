@@ -5,7 +5,7 @@ import { Plus, Tag, Trash2 } from 'lucide-react';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { formatRupiah } from '@/lib/slug';
 import { useToast } from '@/components/providers/AppProviders';
-import { EmptyState, LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
+import { EmptyState, StatusBadge } from '@/components/ui/Primitives';
 
 interface OwnerKostOption {
   id: number;
@@ -220,7 +220,27 @@ export default function PemilikPromoPage() {
         </form>
 
         {loading ? (
-          <LoadingSpinner label="Memuat daftar voucher..." />
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse"
+            aria-label="Memuat daftar voucher"
+          >
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-[#E8E0D5] bg-white p-4 shadow-sm flex items-start justify-between gap-3"
+              >
+                <div className="space-y-2.5 flex-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-24 rounded-lg bg-[#EFE9DF]" />
+                    <div className="h-5 w-16 rounded-full bg-[#F6F2EA]" />
+                  </div>
+                  <div className="h-4 w-2/3 rounded bg-[#EFE9DF]" />
+                  <div className="h-3 w-1/2 rounded bg-[#F6F2EA]" />
+                </div>
+                <div className="h-8 w-8 rounded-xl bg-[#F6F2EA] shrink-0" />
+              </div>
+            ))}
+          </div>
         ) : vouchers.length === 0 ? (
           <EmptyState
             title="Belum ada voucher promo"

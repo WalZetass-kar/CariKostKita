@@ -7,7 +7,7 @@ import type { KostItem } from '@/lib/types';
 import { buildKostSlug, formatRupiah, normalizeMediaUrl } from '@/lib/slug';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { useToast } from '@/components/providers/AppProviders';
-import { EmptyState, LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
+import { EmptyState, StatusBadge } from '@/components/ui/Primitives';
 
 interface WaitlistEntry {
   id: number;
@@ -75,7 +75,31 @@ export default function AppWaitlistPage() {
       </div>
 
       {loading ? (
-        <LoadingSpinner label="Memuat daftar tunggu Anda..." />
+        <div
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse"
+          aria-label="Memuat daftar tunggu"
+        >
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-[#E8E0D5] bg-white p-4 shadow-sm flex gap-4 items-start"
+            >
+              <div className="h-20 w-20 shrink-0 rounded-xl bg-[#EFE9DF]" />
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 w-28 rounded-full bg-[#EFE9DF]" />
+                  <div className="h-5 w-16 rounded-full bg-[#F6F2EA]" />
+                </div>
+                <div className="h-4 w-3/4 rounded bg-[#EFE9DF]" />
+                <div className="h-3.5 w-1/3 rounded bg-[#F6F2EA]" />
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="h-7 w-24 rounded-lg bg-[#EFE9DF]" />
+                  <div className="h-7 w-20 rounded-lg bg-[#F6F2EA]" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <EmptyState
           title="Belum ada kost di daftar tunggu"

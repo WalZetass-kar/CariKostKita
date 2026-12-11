@@ -138,6 +138,17 @@ export function KostDetailView({
   const facilities = extractFacilityList(kost.facilities || kost.fasilitas);
   const displayPrice = kost.harga || kost.price || kost.price_min || 0;
   const maxPrice = kost.price_max && kost.price_max > displayPrice ? kost.price_max : null;
+  const availableRoomsCount = rooms.filter(
+    (r) => String(r.status || '').toUpperCase() === 'TERSEDIA'
+  ).length;
+  const hasExplicitZeroKamar =
+    kost.kamar_tersedia !== null &&
+    kost.kamar_tersedia !== undefined &&
+    Number(kost.kamar_tersedia) <= 0;
+  const isKostFull =
+    String(kost.status || '').toUpperCase() === 'PENUH' ||
+    hasExplicitZeroKamar ||
+    (rooms.length > 0 && availableRoomsCount === 0);
   const selectedRoomObj = rooms.find((r) => Number(r.id) === Number(selectedRoomId));
   const simUnitPrice = selectedRoomObj?.price && selectedRoomObj.price > 0 ? selectedRoomObj.price : displayPrice;
   const simTotal = simUnitPrice > 0 ? simUnitPrice * simMonths : 0;
@@ -672,6 +683,36 @@ export function KostDetailView({
             ) : (
               <p className="text-sm text-[#6A5D5A]">Rincian per unit kamar tersedia saat Anda mengajukan booking atau menghubungi pemilik.</p>
             )}
+
+            {isKostFull && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E8C589] bg-[#FCF6EC] p-3.5">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-extrabold text-[#790F13]">
+                    Semua kamar sedang terisi penuh
+                  </p>
+                  <p className="text-xs text-[#5C4E4B]">
+                    Daftarkan diri ke Waitlist untuk mendapat notifikasi otomatis saat ada kamar kosong.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={waitlistBusy}
+                  onClick={handleToggleWaitlist}
+                  className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition disabled:opacity-60 ${
+                    waitlisted
+                      ? 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      : 'bg-[#790F13] text-white hover:bg-[#5F0C0F]'
+                  }`}
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  {waitlistBusy
+                    ? 'Memproses...'
+                    : waitlisted
+                      ? 'Terdaftar di Waitlist'
+                      : 'Masuk Waitlist'}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Interactive Map */}
@@ -846,25 +887,37 @@ export function KostDetailView({
             )}
 
             <div className="space-y-2.5">
-              {(String(kost.status || '').toUpperCase() === 'PENUH' ||
-                Number(kost.kamar_tersedia ?? 1) <= 0) && (
-                <button
-                  type="button"
-                  disabled={waitlistBusy}
-                  onClick={handleToggleWaitlist}
-                  className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-extrabold transition disabled:opacity-60 ${
-                    waitlisted
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                      : 'border-[#E8C589] bg-[#FCFAF5] text-[#790F13] hover:bg-[#E8C589]/30'
-                  }`}
-                >
-                  <BellRing className="h-4 w-4" />
-                  {waitlistBusy
-                    ? 'Memproses...'
-                    : waitlisted
-                      ? 'Terdaftar di Waitlist (Batalkan)'
-                      : 'Kabari Jika Tersedia'}
-                </button>
+              {isKostFull && (
+                <div className="rounded-xl border border-[#E8C589] bg-[#FCF6EC] p-3 space-y-2">
+                  <p className="text-xs font-extrabold text-[#790F13]">
+                    Kamar Saat Ini Penuh
+                  </p>
+                  <button
+                    type="button"
+                    disabled={waitlistBusy}
+                    onClick={handleToggleWaitlist}
+                    className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold transition disabled:opacity-60 ${
+                      waitlisted
+                        ? 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                        : 'bg-[#790F13] text-white hover:bg-[#5F0C0F]'
+                    }`}
+                  >
+                    <BellRing className="h-4 w-4" />
+                    {waitlistBusy
+                      ? 'Memproses...'
+                      : waitlisted
+                        ? 'Terdaftar di Waitlist (Batalkan)'
+                        : 'Kabari Jika Tersedia (Waitlist)'}
+                  </button>
+                  {waitlisted && (
+                    <Link
+                      href="/app/waitlist"
+                      className="block text-center text-xs font-bold text-[#790F13] underline underline-offset-2 hover:text-[#5F0C0F]"
+                    >
+                      Lihat daftar tunggu saya →
+                    </Link>
+                  )}
+                </div>
               )}
 
               <button
@@ -874,10 +927,14 @@ export function KostDetailView({
                   setDurationMonths(simMonths);
                   setBookingModal(true);
                 }}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#790F13] px-4 py-3 text-sm font-extrabold text-white hover:bg-[#5F0C0F] transition"
+                className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold transition ${
+                  isKostFull
+                    ? 'border border-[#790F13] bg-white text-[#790F13] hover:bg-[#FDF2F2]'
+                    : 'bg-[#790F13] text-white hover:bg-[#5F0C0F]'
+                }`}
               >
                 <DoorOpen className="h-4 w-4" />
-                Ajukan Sewa / Booking
+                {isKostFull ? 'Tetap Ajukan Sewa / Tanya Jadwal' : 'Ajukan Sewa / Booking'}
               </button>
 
               <p className="text-center text-xs font-medium text-[#6A5D5A]">
@@ -1142,18 +1199,34 @@ export function KostDetailView({
               <MessageSquare className="h-4 w-4 text-[#790F13]" />
               <span>Chat</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) return requireLoginRedirect('memesan kamar');
-                setDurationMonths(simMonths);
-                setBookingModal(true);
-              }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white"
-            >
-              <DoorOpen className="h-4 w-4" />
-              <span>Ajukan Sewa</span>
-            </button>
+            {isKostFull ? (
+              <button
+                type="button"
+                disabled={waitlistBusy}
+                onClick={handleToggleWaitlist}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition disabled:opacity-60 ${
+                  waitlisted
+                    ? 'border border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : 'bg-[#790F13] text-white'
+                }`}
+              >
+                <BellRing className="h-4 w-4" />
+                <span>{waitlistBusy ? '...' : waitlisted ? 'Di Waitlist' : 'Masuk Waitlist'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) return requireLoginRedirect('memesan kamar');
+                  setDurationMonths(simMonths);
+                  setBookingModal(true);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white"
+              >
+                <DoorOpen className="h-4 w-4" />
+                <span>Ajukan Sewa</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

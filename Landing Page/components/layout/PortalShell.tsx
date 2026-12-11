@@ -754,13 +754,13 @@ export function PortalShell({
       <div
         className={
           isWorkspaceRoute
-            ? 'h-dvh overflow-hidden bg-[#FCFAF5] text-[#261B19] flex'
-            : 'min-h-screen lg:h-dvh lg:overflow-hidden bg-[#FCFAF5] text-[#261B19] flex'
+            ? 'h-dvh overflow-hidden bg-[#FCFAF5] text-[#261B19] flex print:h-auto print:overflow-visible print:block print:bg-white'
+            : 'min-h-screen lg:h-dvh lg:overflow-hidden bg-[#FCFAF5] text-[#261B19] flex print:h-auto print:min-h-0 print:overflow-visible print:block print:bg-white'
         }
       >
         {/* Collapsible Desktop Sidebar (persists as icon rail when collapsed) */}
         <aside
-          className={`hidden lg:flex lg:flex-col shrink-0 border-r border-[#4B0B0E] bg-[#290406] h-dvh overflow-hidden select-none transition-[width] duration-200 ${
+          className={`hidden lg:flex lg:flex-col shrink-0 border-r border-[#4B0B0E] bg-[#290406] h-dvh overflow-hidden select-none transition-[width] duration-200 print:hidden ${
             desktopSidebarOpen ? 'w-64' : 'w-[72px]'
           }`}
         >
@@ -769,7 +769,7 @@ export function PortalShell({
 
         {/* Mobile Sidebar Overlay */}
         {sidebarOpen && (
-          <div className="fixed inset-0 z-[75] lg:hidden flex">
+          <div className="fixed inset-0 z-[75] lg:hidden flex print:hidden">
             <div
               className="fixed inset-0 bg-black/55 backdrop-blur-[1px] touch-none"
               onClick={() => setSidebarOpen(false)}
@@ -784,12 +784,12 @@ export function PortalShell({
         <div
           className={
             isWorkspaceRoute
-              ? 'flex-1 min-w-0 flex flex-col h-dvh overflow-hidden'
-              : 'flex-1 min-w-0 flex flex-col min-h-screen lg:h-dvh lg:overflow-y-auto lg:overscroll-y-contain'
+              ? 'flex-1 min-w-0 flex flex-col h-dvh overflow-hidden print:h-auto print:overflow-visible print:block'
+              : 'flex-1 min-w-0 flex flex-col min-h-screen lg:h-dvh lg:overflow-y-auto lg:overscroll-y-contain print:h-auto print:min-h-0 print:overflow-visible print:block'
           }
         >
           {!isWorkspaceRoute && (
-            <header className="sticky top-0 z-40 flex h-14 sm:h-16 shrink-0 items-center justify-between lg:justify-end border-b border-[#E8E0D5] bg-[#FCFAF5]/95 px-4 sm:px-6 backdrop-blur-md">
+            <header className="sticky top-0 z-40 flex h-14 sm:h-16 shrink-0 items-center justify-between lg:justify-end border-b border-[#E8E0D5] bg-[#FCFAF5]/95 px-4 sm:px-6 backdrop-blur-md print:hidden">
               <button
                 type="button"
                 onClick={() => setSidebarOpen((v) => !v)}
@@ -843,8 +843,8 @@ export function PortalShell({
           <main
             className={
               isWorkspaceRoute
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden p-0 w-full'
-                : `flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto ${
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden p-0 w-full print:overflow-visible'
+                : `flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto print:p-0 print:max-w-none ${
                     roleMode === 'user' ? 'pb-24 lg:pb-8' : ''
                   }`
             }
@@ -857,8 +857,8 @@ export function PortalShell({
             <div
               className={
                 isWorkspaceRoute
-                  ? 'shrink-0 z-40 px-3 py-2 border-t border-[#E8E0D5] bg-[#FCFAF5] lg:hidden'
-                  : 'pointer-events-none fixed bottom-3 inset-x-0 z-40 px-3 lg:hidden'
+                  ? 'shrink-0 z-40 px-3 py-2 border-t border-[#E8E0D5] bg-[#FCFAF5] lg:hidden print:hidden'
+                  : 'pointer-events-none fixed bottom-3 inset-x-0 z-40 px-3 lg:hidden print:hidden'
               }
             >
               <nav
