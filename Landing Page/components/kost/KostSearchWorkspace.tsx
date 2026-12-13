@@ -19,7 +19,7 @@ import {
   Scale,
   Sparkles,
 } from 'lucide-react';
-import type { KostItem } from '@/lib/types';
+import type { AreaLandmarkItem, KostItem } from '@/lib/types';
 import {
   buildKostSlug,
   calculateHaversineKm,
@@ -189,6 +189,30 @@ export function KostSearchWorkspace({
     searchParams.get('view') === 'map' ? 'map' : 'grid'
   );
   const [showFilters, setShowFilters] = useState(false);
+  const [showTmpLayer, setShowTmpLayer] = useState(false);
+  const [tmpLandmarks, setTmpLandmarks] = useState<AreaLandmarkItem[]>([]);
+  const [loadingTmpLayer, setLoadingTmpLayer] = useState(false);
+
+  const toggleTmpLayer = useCallback(async () => {
+    const next = !showTmpLayer;
+    setShowTmpLayer(next);
+    if (next && tmpLandmarks.length === 0) {
+      setLoadingTmpLayer(true);
+      try {
+        const res = await fetch('/api/bff/api/v1/landmarks?category=HALTE_TMP&limit=50', {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setTmpLandmarks(Array.isArray(json?.data) ? json.data : []);
+        }
+      } catch {
+        // Ignore optional map layer load error
+      } finally {
+        setLoadingTmpLayer(false);
+      }
+    }
+  }, [showTmpLayer, tmpLandmarks.length]);
 
   // Draft state inside Filter Modal (so X / backdrop cancels without mutating live filters)
   const [draftTipeKost, setDraftTipeKost] = useState(tipeKost);
@@ -979,13 +1003,30 @@ export function KostSearchWorkspace({
                     Menampilkan <strong className="text-[#261B19]">{sortedMapItems.length}</strong> kost
                     berkoordinat aktif (diurutkan terdekat dari titik peta)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className="font-bold text-[#790F13] hover:underline"
-                  >
-                    Kembali ke tampilan daftar
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void toggleTmpLayer()}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                        showTmpLayer
+                          ? 'border-teal-700 bg-teal-700 text-white'
+                          : 'border-[#E8C589] bg-[#FCF6EC] text-[#790F13] hover:bg-[#FDF2F2]'
+                      }`}
+                    >
+                      {loadingTmpLayer
+                        ? 'Memuat Halte TMP...'
+                        : showTmpLayer
+                          ? `Halte Trans Metro Aktif (${tmpLandmarks.length})`
+                          : 'Tampilkan Halte Trans Metro'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('grid')}
+                      className="font-bold text-[#790F13] hover:underline"
+                    >
+                      Kembali ke tampilan daftar
+                    </button>
+                  </div>
                 </div>
                 <div ref={mapPanelRef} className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
                   <div className="xl:col-span-7">
@@ -1002,6 +1043,18 @@ export function KostSearchWorkspace({
                       autoFitBounds={Boolean(q.trim() || kota.trim() || kecamatan.trim())}
                       totalAllCount={mapTotalAll}
                       detailBasePath={detailBasePath}
+                      landmarks={
+                        showTmpLayer
+                          ? tmpLandmarks.map((lm) => ({
+                              id: lm.id,
+                              name: lm.name,
+                              category: lm.category,
+                              corridor_info: lm.corridor_info,
+                              latitude: lm.latitude,
+                              longitude: lm.longitude,
+                            }))
+                          : []
+                      }
                     />
                   </div>
                   <div className="xl:col-span-5 space-y-3 xl:max-h-[620px] xl:overflow-y-auto xl:pr-1">

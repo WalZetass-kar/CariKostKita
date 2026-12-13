@@ -26,6 +26,7 @@ import { formatDateId, formatRupiah, isOwnerRole, normalizeMediaUrl } from '@/li
 import type { BookingItem, InvoiceItem, SurveyItem } from '@/lib/types';
 import { LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
 import { ConfirmModal, Modal } from '@/components/ui/Modal';
+import { InvoiceLineItemsModal } from '@/components/kost/InvoiceLineItemsDrawer';
 
 interface MyKostPayload {
   has_active_kost: boolean;
@@ -72,6 +73,7 @@ function AppProfilInner() {
   const [myKost, setMyKost] = useState<MyKostPayload | null>(null);
 
   const [proofModalInvoice, setProofModalInvoice] = useState<InvoiceItem | null>(null);
+  const [detailInvoice, setDetailInvoice] = useState<InvoiceItem | null>(null);
   const [proofUrl, setProofUrl] = useState('');
   const [uploadingProof, setUploadingProof] = useState(false);
   const [proofNote, setProofNote] = useState('');
@@ -615,15 +617,24 @@ function AppProfilInner() {
                         {formatDateId(inv.due_date)}
                       </p>
                     </div>
-                    {['BELUM_BAYAR', 'DITOLAK'].includes(String(inv.status).toUpperCase()) && (
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
-                        onClick={() => setProofModalInvoice(inv)}
-                        className="inline-flex h-10 w-full sm:w-auto shrink-0 items-center justify-center rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5F0C0F] transition"
+                        onClick={() => setDetailInvoice(inv)}
+                        className="inline-flex h-10 flex-1 sm:flex-initial shrink-0 items-center justify-center rounded-xl border border-[#E8C589] bg-[#FCF6EC] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#FDF2F2] transition"
                       >
-                        Unggah Bukti Bayar
+                        Rincian Utilitas
                       </button>
-                    )}
+                      {['BELUM_BAYAR', 'DITOLAK'].includes(String(inv.status).toUpperCase()) && (
+                        <button
+                          type="button"
+                          onClick={() => setProofModalInvoice(inv)}
+                          className="inline-flex h-10 flex-1 sm:flex-initial shrink-0 items-center justify-center rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5F0C0F] transition"
+                        >
+                          Unggah Bukti Bayar
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -932,6 +943,10 @@ function AppProfilInner() {
           </div>
         )}
       </Modal>
+      <InvoiceLineItemsModal
+        invoice={detailInvoice}
+        onClose={() => setDetailInvoice(null)}
+      />
     </div>
   );
 }

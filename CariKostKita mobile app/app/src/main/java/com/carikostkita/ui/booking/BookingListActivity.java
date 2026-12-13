@@ -286,6 +286,20 @@ public class BookingListActivity extends AppCompatActivity {
             }
         }
 
+        if (invoice != null) {
+            long invIdForDetail = getLong(invoice, "id", 0);
+            String invNoForDetail = getStr(invoice, "invoice_number", "-");
+            String invStatusForDetail = getStr(invoice, "status", "BELUM_BAYAR");
+            double invAmtForDetail = invoice.has("amount") && !invoice.get("amount").isJsonNull()
+                    ? invoice.get("amount").getAsDouble() : 0;
+            if (invIdForDetail > 0) {
+                boolean canOwnerEdit = "owner".equals(scope)
+                        && ("BELUM_BAYAR".equals(invStatusForDetail) || "DITOLAK".equals(invStatusForDetail));
+                addButton(actions, "Rincian Utilitas", false,
+                        v -> showInvoiceUtilityDialog(invIdForDetail, invNoForDetail, invAmtForDetail, canOwnerEdit));
+            }
+        }
+
         if (actions.getChildCount() > 0) root.addView(actions);
         card.addView(root);
         return card;
@@ -351,6 +365,131 @@ public class BookingListActivity extends AppCompatActivity {
 
     private void generateNextInvoice(long bookingId) {
         bookingService.generateNextInvoice(bookingId).enqueue(refreshCallback("Tagihan bulan berikutnya diterbitkan."));
+    }
+
+    /** Fitur E (Iqbal): Tampilkan & kelola rincian item utilitas pada tagihan (kompatibel invoice v1). */
+    private void showInvoiceUtilityDialog(long invoiceId, String invoiceNo, double fallbackAmount, boolean canEdit) {
+        SupabaseClient.getInstance()
+                .createUtilityService()
+                .getInvoiceLineItems(invoiceId)
+                .enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (isFinishing()) return;
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(BookingListActivity.this, "Gagal memuat rincian tagihan.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        JsonObject body = response.body();
+                        JsonArray items = body.has("data") && body.get("data").isJsonArray()
+                                ? body.getAsJsonArray("data") : new JsonArray();
+                        StringBuilder sb = new StringBuilder();
+                        if (items.size() == 0) {
+                            sb.append("Tagihan paket standar (belum dipecah per komponen utilitas).\n\nTotal Tagihan: ")
+                                    .append(FormatUtil.formatRupiah(Math.round(fallbackAmount)));
+                        } else {
+                            for (JsonElement el : items) {
+                                if (!el.isJsonObject()) continue;
+                                JsonObject it = el.getAsJsonObject();
+                                String desc = getStr(it, "description", "Komponen");
+                                double amt = it.has("amount") && !it.get("amount").isJsonNull()
+                                        ? it.get("amount").getAsDouble() : 0;
+                                sb.append("• ").append(desc).append(": ")
+                                        .append(FormatUtil.formatRupiah(Math.round(amt))).append("\n");
+                            }
+                            double total = body.has("invoice_amount") && !body.get("invoice_amount").isJsonNull()
+                                    ? body.get("invoice_amount").getAsDouble() : fallbackAmount;
+                            sb.append("\nTotal Tagihan: ").append(FormatUtil.formatRupiah(Math.round(total)));
+                        }
+                        MaterialAlertDialogBuilder dlg = new MaterialAlertDialogBuilder(BookingListActivity.this)
+                                .setTitle("Rincian " + invoiceNo)
+                                .setMessage(sb.toString().trim())
+                                .setPositiveButton("Tutup", null);
+                        if (canEdit) {
+                            dlg.setNeutralButton("Tambah Item Utilitas", (d, w) ->
+                                    showAddUtilityLineDialog(invoiceId, items, fallbackAmount));
+                        }
+                        dlg.show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        if (!isFinishing()) {
+                            Toast.makeText(BookingListActivity.this, "Gagal memuat rincian tagihan.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+    }
+
+    private void showAddUtilityLineDialog(long invoiceId, JsonArray existingItems, double baseAmount) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (18 * d);
+        form.setPadding(pad, (int) (8 * d), pad, 0);
+
+        EditText etDesc = new EditText(this);
+        etDesc.setHint("Nama utilitas (misal: Listrik / Air / Kebersihan)");
+        EditText etPrice = new EditText(this);
+        etPrice.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etPrice.setHint("Nominal (Rp)");
+        form.addView(etDesc);
+        form.addView(etPrice);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Tambah Item Utilitas Tagihan")
+                .setView(form)
+                .setPositiveButton("Simpan", (dlg, which) -> {
+                    String desc = etDesc.getText().toString().trim();
+                    double price = 0;
+                    try {
+                        price = Double.parseDouble(etPrice.getText().toString().trim());
+                    } catch (NumberFormatException ignored) {}
+                    if (desc.length() < 2 || price < 0) {
+                        Toast.makeText(this, "Isi nama utilitas dan nominal valid.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    JsonArray nextItems = new JsonArray();
+                    if (existingItems == null || existingItems.size() == 0) {
+                        JsonObject base = new JsonObject();
+                        base.addProperty("item_type", "BASE_RENT");
+                        base.addProperty("description", "Sewa Kamar Bulanan");
+                        base.addProperty("quantity", 1.0);
+                        base.addProperty("unit_price", Math.max(0, baseAmount));
+                        nextItems.add(base);
+                    } else {
+                        for (JsonElement el : existingItems) {
+                            if (!el.isJsonObject()) continue;
+                            JsonObject old = el.getAsJsonObject();
+                            JsonObject copy = new JsonObject();
+                            copy.addProperty("item_type", getStr(old, "item_type", "UTILITY"));
+                            copy.addProperty("description", getStr(old, "description", "Komponen"));
+                            copy.addProperty("quantity", old.has("quantity") && !old.get("quantity").isJsonNull()
+                                    ? old.get("quantity").getAsDouble() : 1.0);
+                            copy.addProperty("unit_price", old.has("unit_price") && !old.get("unit_price").isJsonNull()
+                                    ? old.get("unit_price").getAsDouble() : 0.0);
+                            nextItems.add(copy);
+                        }
+                    }
+
+                    JsonObject added = new JsonObject();
+                    added.addProperty("item_type", "UTILITY");
+                    added.addProperty("description", desc);
+                    added.addProperty("quantity", 1.0);
+                    added.addProperty("unit_price", price);
+                    nextItems.add(added);
+
+                    JsonObject payload = new JsonObject();
+                    payload.add("items", nextItems);
+
+                    SupabaseClient.getInstance()
+                            .createUtilityService()
+                            .replaceInvoiceLineItems(invoiceId, payload)
+                            .enqueue(refreshCallback("Rincian utilitas disimpan & total tagihan disinkronkan."));
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void showContractDialog(long bookingId) {

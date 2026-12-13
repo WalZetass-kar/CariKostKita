@@ -8,6 +8,7 @@ import { formatDateId, formatRupiah } from '@/lib/slug';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { useToast } from '@/components/providers/AppProviders';
 import { EmptyState, ListRowSkeleton, LoadingSpinner, StatusBadge } from '@/components/ui/Primitives';
+import { InvoiceLineItemsModal } from '@/components/kost/InvoiceLineItemsDrawer';
 
 type PemesananTab = 'bookings' | 'invoices' | 'surveys' | 'contracts';
 
@@ -49,6 +50,7 @@ function PemilikPemesananInner() {
   const [checkInToken, setCheckInToken] = useState('');
   const [submittingSlot, setSubmittingSlot] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [lineItemsInvoice, setLineItemsInvoice] = useState<InvoiceItem | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadSlotsForKost = useCallback(async (kostId: number | '') => {
@@ -433,24 +435,35 @@ function PemilikPemesananInner() {
                     </a>
                   )}
                 </div>
-                {inv.status === 'MENUNGGU_VERIFIKASI' && (
-                  <div className="flex flex-wrap gap-2 w-full md:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => verifyInvoice(inv.id, true)}
-                      className="min-h-[40px] flex-1 md:flex-initial rounded-xl bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white"
-                    >
-                      Konfirmasi Lunas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => verifyInvoice(inv.id, false)}
-                      className="min-h-[40px] flex-1 md:flex-initial rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-extrabold text-red-700"
-                    >
-                      Tolak Bukti
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2 w-full md:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => setLineItemsInvoice(inv)}
+                    className="min-h-[40px] flex-1 md:flex-initial rounded-xl border border-[#E8C589] bg-[#FCF6EC] px-3.5 py-2 text-xs font-extrabold text-[#790F13] hover:bg-[#FDF2F2]"
+                  >
+                    {['BELUM_BAYAR', 'DITOLAK'].includes(String(inv.status).toUpperCase())
+                      ? 'Rincian Utilitas'
+                      : 'Lihat Rincian'}
+                  </button>
+                  {inv.status === 'MENUNGGU_VERIFIKASI' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => verifyInvoice(inv.id, true)}
+                        className="min-h-[40px] flex-1 md:flex-initial rounded-xl bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white"
+                      >
+                        Konfirmasi Lunas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => verifyInvoice(inv.id, false)}
+                        className="min-h-[40px] flex-1 md:flex-initial rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-extrabold text-red-700"
+                      >
+                        Tolak Bukti
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -759,6 +772,12 @@ function PemilikPemesananInner() {
           ))}
         </div>
       )}
+      <InvoiceLineItemsModal
+        invoice={lineItemsInvoice}
+        editable
+        onClose={() => setLineItemsInvoice(null)}
+        onSaved={() => void loadAll()}
+      />
     </div>
   );
 }

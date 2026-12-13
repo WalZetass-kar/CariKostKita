@@ -37,6 +37,7 @@ const PRIVATE_PREFIXES = [
 function isPrivateRequest(relPath: string, method: string): boolean {
   if (relPath.startsWith('api/v1/reviews') && (method !== 'GET' || relPath.endsWith('/eligibility'))) return true;
   if (relPath.startsWith('api/v1/roommates') && method !== 'GET') return true;
+  if (relPath.startsWith('api/v1/landmarks') && method !== 'GET') return true;
   if (
     relPath.startsWith('api/v1/vouchers') &&
     !relPath.startsWith('api/v1/vouchers/public') &&
