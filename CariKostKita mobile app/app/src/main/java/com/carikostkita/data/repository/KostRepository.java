@@ -60,6 +60,8 @@ import com.carikostkita.data.remote.dto.FavoriteListResponse;
 
 import com.carikostkita.data.remote.dto.KostDto;
 
+import com.carikostkita.data.remote.dto.KostListResponse;
+
 import com.carikostkita.data.remote.dto.KostUpdateDto;
 
 import com.carikostkita.data.remote.dto.StorageUploadResponse;
@@ -67,6 +69,8 @@ import com.carikostkita.data.remote.dto.StorageUploadResponse;
 import com.carikostkita.util.ErrorMessages;
 
 import com.carikostkita.util.SessionManager;
+
+import com.google.gson.JsonArray;
 
 import com.google.gson.JsonObject;
 
@@ -391,13 +395,24 @@ public class KostRepository {
 
                 try {
 
-                    // Muat seluruh katalog secara bertahap: batch pertama langsung tampil, batch berikutnya melengkapi hingga 1000+ item
+                    // Batch pertama kecil (24 item) agar skeleton langsung selesai cepat,
+                    // lalu muat sisa katalog penuh di background tanpa menahan UI.
+                    Response<com.carikostkita.data.remote.dto.KostListResponse> fastRes =
+                            kostService.listPublicKosts(
+                                    null, null, null, null, null, null, null, null, null, "TERBARU", 1, 24).execute();
+
+                    if (fastRes.isSuccessful() && fastRes.body() != null && fastRes.body().data != null && !fastRes.body().data.isEmpty()) {
+                        List<Kost> firstBatch = mapDtoListToKost(new ArrayList<>(fastRes.body().data));
+                        populateFavorites(firstBatch, currentUserId);
+                        mainHandler.post(() -> callback.onSuccess(firstBatch));
+                    }
+
                     List<com.carikostkita.data.remote.dto.KostDto> allDtos = new ArrayList<>();
                     int page = 1;
-                    int pageSize = 1000;
+                    int pageSize = 250;
                     boolean hasMore = true;
 
-                    while (hasMore && page <= 10) {
+                    while (hasMore && page <= 12) {
                         Response<com.carikostkita.data.remote.dto.KostListResponse> pageRes =
                                 kostService.listPublicKosts(
                                         null, null, null, null, null, null, null, null, null, "TERBARU", page, pageSize).execute();
@@ -407,14 +422,6 @@ public class KostRepository {
                         }
 
                         allDtos.addAll(pageRes.body().data);
-
-                        // Kirim batch pertama ke UI agar layar langsung terisi tanpa menunggu seluruh halaman
-                        if (page == 1) {
-                            List<Kost> firstBatch = mapDtoListToKost(new ArrayList<>(allDtos));
-                            populateFavorites(firstBatch, currentUserId);
-                            mainHandler.post(() -> callback.onSuccess(firstBatch));
-                        }
-
                         com.carikostkita.data.remote.dto.KostListResponse.Pagination pagination = pageRes.body().pagination;
                         hasMore = pagination != null && pagination.hasMore;
                         page++;
@@ -422,45 +429,23 @@ public class KostRepository {
 
                     if (!allDtos.isEmpty()) {
                         List<Kost> fullList = mapDtoListToKost(allDtos);
-                        boolean allZero = !fullList.isEmpty() && fullList.stream().allMatch(k -> k.getHarga() <= 0);
-
-                        if (!allZero) {
-                            populateFavorites(fullList, currentUserId);
-                            if (appContext != null) {
-                                KostDiskCache.save(appContext, fullList);
-                            }
-                            mainHandler.post(() -> callback.onSuccess(fullList));
-                            return;
+                        populateFavorites(fullList, currentUserId);
+                        if (appContext != null) {
+                            KostDiskCache.save(appContext, fullList);
                         }
-
-                        Log.w(TAG, "FastAPI listPublicKosts returned zero-price items, falling back to PostgREST");
+                        mainHandler.post(() -> callback.onSuccess(fullList));
+                        return;
                     }
+                    mainHandler.post(() -> callback.onSuccess(new ArrayList<>()));
+                    return;
 
                 } catch (Exception apiEx) {
 
-                    Log.w(TAG, "FastAPI listPublicKosts fallback to PostgREST: " + apiEx.getMessage());
+                    Log.w(TAG, "FastAPI listPublicKosts error: " + apiEx.getMessage());
 
-                }
+                    postError(callback, ErrorMessages.fromException("getAllActiveKost", apiEx));
 
-
-
-                Response<List<KostDto>> res = dbService.getKosts(publicCatalogFilters(), "*", "created_at.desc").execute();
-
-                if (res.isSuccessful() && res.body() != null) {
-
-                    List<Kost> list = mapDtoListToKost(res.body());
-
-                    populateFavorites(list, currentUserId);
-
-                    if (appContext != null) {
-                        KostDiskCache.save(appContext, list);
-                    }
-
-                    mainHandler.post(() -> callback.onSuccess(list));
-
-                } else {
-
-                    postError(callback, ErrorMessages.fromResponse("getAllActiveKost", res));
+                    return;
 
                 }
 
@@ -610,33 +595,29 @@ public class KostRepository {
 
 
 
-                    if (kostDtos != null && !kostDtos.isEmpty()) {
+                    if (kostDtos != null) {
 
                         List<Kost> list = mapDtoListToKost(kostDtos);
 
-                        boolean allZero = !list.isEmpty() && list.stream().allMatch(k -> k.getHarga() <= 0);
+                        list = applyDistance(list, criteria);
 
-                        if (!allZero) {
+                        populateFavorites(list, currentUserId);
 
-                            list = applyDistance(list, criteria);
+                        final List<Kost> resultList = list;
 
-                            populateFavorites(list, currentUserId);
+                        mainHandler.post(() -> callback.onSuccess(resultList));
 
-                            final List<Kost> resultList = list;
-
-                            mainHandler.post(() -> callback.onSuccess(resultList));
-
-                            return;
-
-                        }
-
-                        Log.w(TAG, "FastAPI filterKost returned zero-price items, falling back to PostgREST");
+                        return;
 
                     }
 
                 } catch (Exception apiEx) {
 
-                    Log.w(TAG, "FastAPI filterKost fallback to PostgREST: " + apiEx.getMessage());
+                    Log.w(TAG, "FastAPI filterKost error: " + apiEx.getMessage());
+
+                    postError(callback, ErrorMessages.fromException("filterKost", apiEx));
+
+                    return;
 
                 }
 
@@ -1296,25 +1277,55 @@ public class KostRepository {
 
 
 
+    private List<KostDto> fetchAllOwnerKostDtos() throws java.io.IOException {
+        List<KostDto> all = new ArrayList<>();
+        int page = 1;
+        while (page <= 20) {
+            Response<KostListResponse> res = ownerKostService.listMyOwnerKostsTyped(page, 100).execute();
+            if (!res.isSuccessful() || res.body() == null) {
+                if (page == 1) {
+                    throw new java.io.IOException("Gagal memuat daftar kost pemilik (HTTP " + res.code() + ").");
+                }
+                break;
+            }
+            if (res.body().data != null) all.addAll(res.body().data);
+            KostListResponse.Pagination p = res.body().pagination;
+            if (p == null || !p.hasMore || res.body().data == null || res.body().data.isEmpty()) break;
+            page++;
+        }
+        return all;
+    }
+
+    private List<KostDto> fetchAllAdminKostDtos() throws java.io.IOException {
+        List<KostDto> all = new ArrayList<>();
+        int page = 1;
+        while (page <= 30) {
+            Response<KostListResponse> res = adminKostService.listAdminKosts(page, 100).execute();
+            if (!res.isSuccessful() || res.body() == null) {
+                if (page == 1) {
+                    throw new java.io.IOException("Gagal memuat daftar kost admin (HTTP " + res.code() + ").");
+                }
+                break;
+            }
+            if (res.body().data != null) all.addAll(res.body().data);
+            KostListResponse.Pagination p = res.body().pagination;
+            if (p == null || !p.hasMore || res.body().data == null || res.body().data.isEmpty()) break;
+            page++;
+        }
+        return all;
+    }
+
     public void getAllKostForAdmin(DataCallback<List<Kost>> callback) {
 
         executor.execute(() -> {
 
             try {
 
-                Response<List<KostDto>> res = dbService.getKosts(new HashMap<>(), "*", "created_at.desc").execute();
+                List<KostDto> dtos = fetchAllAdminKostDtos();
 
-                if (res.isSuccessful() && res.body() != null) {
+                List<Kost> list = mapDtoListToKost(dtos);
 
-                    List<Kost> list = mapDtoListToKost(res.body());
-
-                    mainHandler.post(() -> callback.onSuccess(list));
-
-                } else {
-
-                    postError(callback, ErrorMessages.fromResponse("getAllKostForAdmin", res));
-
-                }
+                mainHandler.post(() -> callback.onSuccess(list));
 
             } catch (Exception e) {
 
@@ -1334,25 +1345,11 @@ public class KostRepository {
 
             try {
 
-                Map<String, String> filters = new HashMap<>();
+                List<KostDto> dtos = fetchAllOwnerKostDtos();
 
-                filters.put("owner_id", "eq." + ownerId);
+                List<Kost> list = mapDtoListToKost(dtos);
 
-
-
-                Response<List<KostDto>> res = dbService.getKosts(filters, "*", "created_at.desc").execute();
-
-                if (res.isSuccessful() && res.body() != null) {
-
-                    List<Kost> list = mapDtoListToKost(res.body());
-
-                    mainHandler.post(() -> callback.onSuccess(list));
-
-                } else {
-
-                    postError(callback, ErrorMessages.fromResponse("getKostByPemilik", res));
-
-                }
+                mainHandler.post(() -> callback.onSuccess(list));
 
             } catch (Exception e) {
 
@@ -1404,17 +1401,23 @@ public class KostRepository {
 
 
 
-                KostDto dto = mapKostToDto(kost);
+                JsonObject payload = buildOwnerKostPayload(kost, false);
 
-                Response<List<KostDto>> res = dbService.insertKost(dto).execute();
+                Response<JsonObject> res = ownerKostService.createMyOwnerKost(payload).execute();
 
-                if (res.isSuccessful() && res.body() != null && !res.body().isEmpty()) {
+                if (res.isSuccessful() && res.body() != null && res.body().has("data") && res.body().get("data").isJsonObject()) {
 
-                    KostDto created = res.body().get(0);
+                    JsonObject created = res.body().getAsJsonObject("data");
 
-                    boolean review = !KostVerificationStatus.APPROVED.name().equalsIgnoreCase(created.verificationStatus);
+                    String createdId = created.has("id") && !created.get("id").isJsonNull() ? created.get("id").getAsString() : "";
 
-                    SaveResult result = new SaveResult(created.id, upload.failed, review);
+                    String verStatus = created.has("verification_status") && !created.get("verification_status").isJsonNull()
+
+                            ? created.get("verification_status").getAsString() : "PENDING";
+
+                    boolean review = !KostVerificationStatus.APPROVED.name().equalsIgnoreCase(verStatus);
+
+                    SaveResult result = new SaveResult(createdId, upload.failed, review);
 
                     mainHandler.post(() -> callback.onSuccess(result));
 
@@ -1458,15 +1461,19 @@ public class KostRepository {
 
 
 
-                KostUpdateDto dto = mapKostToUpdateDto(kost);
+                JsonObject payload = buildOwnerKostPayload(kost, true);
 
-                Response<List<KostDto>> res = dbService.updateKost("eq." + kost.getId(), dto).execute();
+                Response<JsonObject> res = ownerKostService.updateMyOwnerKost(String.valueOf(kost.getId()), payload).execute();
 
-                if (res.isSuccessful() && res.body() != null && !res.body().isEmpty()) {
+                if (res.isSuccessful() && res.body() != null && res.body().has("data") && res.body().get("data").isJsonObject()) {
 
-                    KostDto updated = res.body().get(0);
+                    JsonObject updated = res.body().getAsJsonObject("data");
 
-                    boolean review = !KostVerificationStatus.APPROVED.name().equalsIgnoreCase(updated.verificationStatus);
+                    String verStatus = updated.has("verification_status") && !updated.get("verification_status").isJsonNull()
+
+                            ? updated.get("verification_status").getAsString() : "PENDING";
+
+                    boolean review = !KostVerificationStatus.APPROVED.name().equalsIgnoreCase(verStatus);
 
                     SaveResult result = new SaveResult(kost.getId(), upload.failed, review);
 
@@ -1492,10 +1499,60 @@ public class KostRepository {
 
     }
 
+    private JsonObject buildOwnerKostPayload(Kost kost, boolean isUpdate) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("name", kost.getNamaKost() != null ? kost.getNamaKost() : "");
+        obj.addProperty("address", kost.getAlamat() != null ? kost.getAlamat() : "");
+        obj.addProperty("description", kost.getDeskripsi() != null ? kost.getDeskripsi() : "");
+        if (kost.getNoWhatsapp() != null && !kost.getNoWhatsapp().trim().isEmpty()) {
+            obj.addProperty("no_whatsapp", kost.getNoWhatsapp().trim());
+        }
+        obj.addProperty("gender_type", kost.getTipeKost() != null ? kost.getTipeKost().name() : "CAMPUR");
+        obj.addProperty("price_min", Math.max(0.0, kost.getHarga()));
+        double pMax = kost.getPriceMax() >= kost.getHarga() ? kost.getPriceMax() : kost.getHarga();
+        obj.addProperty("price_max", Math.max(0.0, pMax));
+        obj.addProperty("total_kamar", Math.max(1, kost.getTotalKamar()));
+        if (kost.hasRoomInfo()) {
+            obj.addProperty("kamar_tersedia", Math.max(0, kost.getKamarTersedia()));
+        }
+        JsonArray facArr = new JsonArray();
+        if (kost.getFasilitas() != null) {
+            for (String f : kost.getFasilitas()) {
+                if (f != null && !f.trim().isEmpty()) facArr.add(f.trim());
+            }
+        }
+        obj.add("facilities", facArr);
+        JsonArray imgArr = new JsonArray();
+        if (kost.getImageUrls() != null) {
+            for (String url : kost.getImageUrls()) {
+                if (url != null && !url.trim().isEmpty()) imgArr.add(url.trim());
+            }
+        }
+        obj.add("image_urls", imgArr);
+        if (kost.getThumbnailUrl() != null && !kost.getThumbnailUrl().trim().isEmpty()) {
+            obj.addProperty("thumbnail_url", kost.getThumbnailUrl().trim());
+        }
+        if (kost.getProvinsi() != null && !kost.getProvinsi().trim().isEmpty()) obj.addProperty("province", kost.getProvinsi().trim());
+        if (kost.getKota() != null && !kost.getKota().trim().isEmpty()) obj.addProperty("city", kost.getKota().trim());
+        if (kost.getKecamatan() != null && !kost.getKecamatan().trim().isEmpty()) obj.addProperty("district", kost.getKecamatan().trim());
+        if (kost.getKelurahan() != null && !kost.getKelurahan().trim().isEmpty()) obj.addProperty("village", kost.getKelurahan().trim());
+        if (kost.getLatitude() != 0 || kost.getLongitude() != 0) {
+            obj.addProperty("latitude", kost.getLatitude());
+            obj.addProperty("longitude", kost.getLongitude());
+        }
+        if (isUpdate) {
+            obj.addProperty("status", kost.getStatus() != null ? kost.getStatus().name() : "TERSEDIA");
+            obj.addProperty("submit_for_verification", kost.getVerificationStatus() == KostVerificationStatus.PENDING);
+        } else {
+            obj.addProperty("save_as_draft", kost.getStatus() == StatusKost.TIDAK_AKTIF);
+        }
+        return obj;
+    }
+
     public void deleteKost(String idKost, DataCallback<Boolean> callback) {
         executor.execute(() -> {
             try {
-                Response<ResponseBody> res = dbService.deleteKost("eq." + idKost).execute();
+                Response<JsonObject> res = ownerKostService.deleteMyOwnerKost(idKost).execute();
                 if (res.isSuccessful()) {
                     mainHandler.post(() -> callback.onSuccess(true));
                 } else {
@@ -1818,13 +1875,13 @@ public class KostRepository {
 
             try {
 
-                KostUpdateDto dto = new KostUpdateDto();
+                JsonObject body = new JsonObject();
 
-                dto.status = status.name();
+                body.addProperty("status", status.name());
 
+                String token = sessionManager.getAccessToken();
 
-
-                Response<List<KostDto>> res = dbService.updateKost("eq." + idKost, dto).execute();
+                Response<JsonObject> res = ownerKostService.updateMyKostStatus("Bearer " + token, idKost, body).execute();
 
                 if (res.isSuccessful()) {
 
@@ -2026,13 +2083,13 @@ public class KostRepository {
 
             try {
 
-                KostUpdateDto dto = new KostUpdateDto();
+                JsonObject body = new JsonObject();
 
-                dto.kamarTersedia = Math.max(0, kamarTersedia);
+                body.addProperty("kamar_tersedia", Math.max(0, kamarTersedia));
 
-                dto.status = kamarTersedia > 0 ? StatusKost.TERSEDIA.name() : StatusKost.PENUH.name();
+                body.addProperty("status", kamarTersedia > 0 ? StatusKost.TERSEDIA.name() : StatusKost.PENUH.name());
 
-                Response<List<KostDto>> res = dbService.updateKost("eq." + idKost, dto).execute();
+                Response<JsonObject> res = ownerKostService.updateMyOwnerKost(idKost, body).execute();
 
                 if (res.isSuccessful()) {
 
@@ -2254,47 +2311,39 @@ public class KostRepository {
 
             try {
 
-                Response<List<KostDto>> res = dbService.getKosts(new HashMap<>(), "*", null).execute();
+                List<KostDto> dtos = fetchAllAdminKostDtos();
 
-                if (res.isSuccessful() && res.body() != null) {
+                int total = dtos.size();
 
-                    int total = res.body().size();
+                int tersedia = 0;
 
-                    int tersedia = 0;
+                int penuh = 0;
 
-                    int penuh = 0;
+                int pending = 0;
 
-                    int pending = 0;
+                int approved = 0;
 
-                    int approved = 0;
+                for (KostDto k : dtos) {
 
-                    for (KostDto k : res.body()) {
+                    if ("TERSEDIA".equalsIgnoreCase(k.status)) tersedia++;
 
-                        if ("TERSEDIA".equalsIgnoreCase(k.status)) tersedia++;
+                    if ("PENUH".equalsIgnoreCase(k.status)) penuh++;
 
-                        if ("PENUH".equalsIgnoreCase(k.status)) penuh++;
+                    if ("PENDING".equalsIgnoreCase(k.verificationStatus) || "REVISION_REQUIRED".equalsIgnoreCase(k.verificationStatus)) pending++;
 
-                        if ("PENDING".equalsIgnoreCase(k.verificationStatus) || "REVISION_REQUIRED".equalsIgnoreCase(k.verificationStatus)) pending++;
-
-                        if ("APPROVED".equalsIgnoreCase(k.verificationStatus)) approved++;
-
-                    }
-
-                    AdminStats stats = new AdminStats(total, tersedia, penuh, pending, Fasilitas.getMaster().size());
-
-                    stats.kostList.addAll(res.body());
-
-                    stats.kostAktif = tersedia;
-
-                    stats.kostTerverifikasi = approved;
-
-                    mainHandler.post(() -> callback.onSuccess(stats));
-
-                } else {
-
-                    postError(callback, ErrorMessages.fromResponse("getAdminStats", res));
+                    if ("APPROVED".equalsIgnoreCase(k.verificationStatus)) approved++;
 
                 }
+
+                AdminStats stats = new AdminStats(total, tersedia, penuh, pending, Fasilitas.getMaster().size());
+
+                stats.kostList.addAll(dtos);
+
+                stats.kostAktif = tersedia;
+
+                stats.kostTerverifikasi = approved;
+
+                mainHandler.post(() -> callback.onSuccess(stats));
 
             } catch (Exception e) {
 
@@ -2314,77 +2363,61 @@ public class KostRepository {
 
             try {
 
-                Map<String, String> filters = new HashMap<>();
+                List<KostDto> dtos = fetchAllOwnerKostDtos();
 
-                filters.put("owner_id", "eq." + ownerId);
+                int total = dtos.size();
 
+                int aktif = 0;
 
+                int pending = 0;
 
-                Response<List<KostDto>> res = dbService.getKosts(filters, "*", null).execute();
+                int revisi = 0;
 
-                if (res.isSuccessful() && res.body() != null) {
+                int tersedia = 0;
 
-                    int total = res.body().size();
+                int terisi = 0;
 
-                    int aktif = 0;
+                int tanpaData = 0;
 
-                    int pending = 0;
+                for (KostDto k : dtos) {
 
-                    int revisi = 0;
+                    if ("APPROVED".equalsIgnoreCase(k.verificationStatus)) {
 
-                    int tersedia = 0;
+                        if (!"TIDAK_AKTIF".equalsIgnoreCase(k.status)) aktif++;
 
-                    int terisi = 0;
+                    } else if ("PENDING".equalsIgnoreCase(k.verificationStatus)) {
 
-                    int tanpaData = 0;
+                        pending++;
 
-                    for (KostDto k : res.body()) {
+                    } else if ("REVISION_REQUIRED".equalsIgnoreCase(k.verificationStatus)) {
 
-                        if ("APPROVED".equalsIgnoreCase(k.verificationStatus)) {
-
-                            if (!"TIDAK_AKTIF".equalsIgnoreCase(k.status)) aktif++;
-
-                        } else if ("PENDING".equalsIgnoreCase(k.verificationStatus)) {
-
-                            pending++;
-
-                        } else if ("REVISION_REQUIRED".equalsIgnoreCase(k.verificationStatus)) {
-
-                            revisi++;
-
-                        }
-
-                        if (k.totalKamar != null && k.kamarTersedia != null && k.totalKamar > 0) {
-
-                            tersedia += k.kamarTersedia;
-
-                            terisi += Math.max(0, k.totalKamar - k.kamarTersedia);
-
-                        } else {
-
-                            tanpaData++;
-
-                        }
+                        revisi++;
 
                     }
 
-                    PemilikStats stats = new PemilikStats(total, aktif, pending, revisi, tersedia, terisi);
+                    if (k.totalKamar != null && k.kamarTersedia != null && k.totalKamar > 0) {
 
-                    stats.kostTanpaDataKamar = tanpaData;
+                        tersedia += k.kamarTersedia;
 
-                    stats.kostList.addAll(res.body());
+                        terisi += Math.max(0, k.totalKamar - k.kamarTersedia);
 
-                    stats.totalFavorit = fetchOwnerFavoriteCount();
+                    } else {
 
+                        tanpaData++;
 
-
-                    mainHandler.post(() -> callback.onSuccess(stats));
-
-                } else {
-
-                    postError(callback, ErrorMessages.fromResponse("getPemilikStats", res));
+                    }
 
                 }
+
+                PemilikStats stats = new PemilikStats(total, aktif, pending, revisi, tersedia, terisi);
+
+                stats.kostTanpaDataKamar = tanpaData;
+
+                stats.kostList.addAll(dtos);
+
+                stats.totalFavorit = fetchOwnerFavoriteCount();
+
+                mainHandler.post(() -> callback.onSuccess(stats));
 
             } catch (Exception e) {
 

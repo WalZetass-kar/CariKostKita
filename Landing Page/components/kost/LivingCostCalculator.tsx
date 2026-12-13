@@ -5,10 +5,8 @@ import {
   Bus,
   Calculator,
   CheckCircle2,
-  Coins,
   Navigation,
   Receipt,
-  Sparkles,
 } from 'lucide-react';
 import type {
   KostEnvironmentData,
@@ -71,6 +69,7 @@ export function LivingCostCalculator({
   const [serverCalc, setServerCalc] = useState<LivingCostCalculation | null>(null);
   const [calculating, setCalculating] = useState(false);
   const [nearestTmpStop, setNearestTmpStop] = useState<NearbyLandmarkItem | null>(null);
+  const [horizonMonths, setHorizonMonths] = useState<1 | 6 | 12>(1);
 
   useEffect(() => {
     let active = true;
@@ -237,6 +236,14 @@ export function LivingCostCalculator({
     (f) => f.is_active && (f.is_mandatory || f.billing_type === 'INCLUDED')
   );
 
+  const rentPart = Math.max(0, Number(activeCalc.base_rent || 0));
+  const utilPart = Math.max(0, Number(activeCalc.mandatory_fees_total || 0) + Number(activeCalc.optional_fees_total || 0));
+  const transportPart = Math.max(0, Number(activeCalc.estimated_transport_monthly || 0));
+  const foodPart = Math.max(0, Number(activeCalc.extra_monthly_budget || 0));
+  const monthlyTotal = Math.max(0, Number(activeCalc.total_monthly_living_cost || 0));
+  const horizonTotal = monthlyTotal * horizonMonths + (horizonMonths > 1 ? Math.max(0, Number(activeCalc.one_time_fees_total || 0)) : 0);
+  const pct = (part: number) => (monthlyTotal > 0 ? Math.round((part / monthlyTotal) * 100) : 0);
+
   const toggleOptionalFee = (feeId: number) => {
     setSelectedOptionalIds((prev) =>
       prev.includes(feeId) ? prev.filter((id) => id !== feeId) : [...prev, feeId]
@@ -273,7 +280,10 @@ export function LivingCostCalculator({
           Transparansi Biaya Utilitas &amp; Tambahan Kost
         </p>
         {loadingFees ? (
-          <p className="text-xs text-[#6A5D5A]">Memuat komponen biaya dari pemilik...</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-pulse">
+            <div className="h-14 rounded-xl bg-[#EFE9DF]" />
+            <div className="h-14 rounded-xl bg-[#EFE9DF]" />
+          </div>
         ) : fees.length === 0 ? (
           <p className="text-xs text-[#6A5D5A]">
             Pemilik belum menambahkan rincian komponen utilitas terpisah. Anda tetap dapat mensimulasikan estimasi biaya hidup dan ongkos ke kampus di bawah ini.
@@ -453,91 +463,143 @@ export function LivingCostCalculator({
       </div>
 
       {/* Ringkasan Hasil Kalkulator */}
-      <div className="rounded-2xl border border-[#E8C589] bg-gradient-to-br from-[#FCF6EC] to-[#FCFAF5] p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Coins className="h-4 w-4 text-[#790F13]" />
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
-              Estimasi Total Biaya Hidup Bulanan
+      <div className="rounded-2xl border border-[#4B0B0E] bg-[#290406] text-[#FCFAF5] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#E8C589]">
+              Ringkasan Anggaran Hidup
             </span>
+            <p className="text-xs text-[#E8E0D5]/80">
+              {horizonMonths === 1
+                ? 'Proyeksi pengeluaran rutin per bulan'
+                : `Proyeksi akumulasi ${horizonMonths} bulan (${horizonMonths === 6 ? '1 Semester' : '1 Tahun'})`}
+            </p>
           </div>
-          {activeCalc.campus_distance_km !== null && activeCalc.campus_distance_km !== undefined && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#E8E0D5] px-2.5 py-0.5 text-[11px] font-bold text-[#5C4E4B]">
-              <Navigation className="h-3 w-3 text-[#790F13]" />
-              Jarak ke {activeCalc.campus_code}: {formatDistanceLabel(activeCalc.campus_distance_km)}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeCalc.campus_distance_km !== null && activeCalc.campus_distance_km !== undefined && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E8C589]/40 bg-[#4B0B0E] px-2.5 py-1 text-[11px] font-bold text-[#E8C589]">
+                <Navigation className="h-3 w-3" />
+                {activeCalc.campus_code}: {formatDistanceLabel(activeCalc.campus_distance_km)}
+              </span>
+            )}
+            <div className="inline-flex rounded-xl border border-[#4B0B0E] bg-[#1C0204] p-0.5 text-[11px] font-bold">
+              {([1, 6, 12] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setHorizonMonths(m)}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    horizonMonths === m
+                      ? 'bg-[#790F13] text-[#E8C589]'
+                      : 'text-[#E8E0D5]/75 hover:text-white'
+                  }`}
+                >
+                  {m === 1 ? '1 Bln' : m === 6 ? '6 Bln' : '12 Bln'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-y border-[#4B0B0E] py-3.5">
+          <div>
+            <p className="text-3xl sm:text-4xl font-extrabold text-white tabular-nums tracking-tight">
+              {monthlyTotal > 0 ? formatRupiah(horizonTotal) : 'Hubungi Pemilik'}
+            </p>
+            <p className="mt-1 text-xs text-[#E8E0D5]/80">
+              {calculating
+                ? 'Menyelaraskan simulasi server...'
+                : horizonMonths === 1
+                  ? 'Perkiraan pengeluaran rutin bulanan'
+                  : `Rata-rata ${formatRupiah(monthlyTotal)}/bln × ${horizonMonths} bln`}
+            </p>
+          </div>
+          {activeCalc.one_time_fees_total > 0 && (
+            <div className="rounded-xl border border-[#E8C589]/35 bg-[#4B0B0E]/70 px-3 py-2 text-xs">
+              <p className="text-[11px] text-[#E8C589]">Total Bulan Pertama (+Sekali Bayar)</p>
+              <p className="font-extrabold text-white tabular-nums">
+                {formatRupiah(activeCalc.first_month_total_estimate)}
+              </p>
+            </div>
           )}
         </div>
 
+        {/* Proporsi Biaya Bar */}
+        {monthlyTotal > 0 && (
+          <div className="space-y-2">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#4B0B0E]">
+              {rentPart > 0 && <div style={{ width: `${pct(rentPart)}%` }} className="bg-[#E8C589]" />}
+              {utilPart > 0 && <div style={{ width: `${pct(utilPart)}%` }} className="bg-[#D97706]" />}
+              {transportPart > 0 && <div style={{ width: `${pct(transportPart)}%` }} className="bg-[#38BDF8]" />}
+              {foodPart > 0 && <div style={{ width: `${pct(foodPart)}%` }} className="bg-[#A7F3D0]" />}
+            </div>
+          </div>
+        )}
+
         {transportMode === 'TRANS_METRO' && nearestTmpStop && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2 text-[11px] text-teal-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E8C589]/30 bg-[#4B0B0E]/60 px-3 py-2 text-[11px] text-[#FCFAF5]">
             <div className="flex items-center gap-2 min-w-0">
-              <Bus className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <Bus className="h-3.5 w-3.5 shrink-0 text-[#E8C589]" />
               <span className="font-bold truncate">
                 Halte terdekat: {nearestTmpStop.name}
                 {nearestTmpStop.corridor_info ? ` (${nearestTmpStop.corridor_info})` : ''}
               </span>
             </div>
-            <span className="shrink-0 font-extrabold tabular-nums">
-              {formatDistanceLabel(nearestTmpStop.distance_km)} · ~{nearestTmpStop.walking_minutes} mnt jalan kaki
+            <span className="shrink-0 font-extrabold text-[#E8C589] tabular-nums">
+              {formatDistanceLabel(nearestTmpStop.distance_km)} · ~{nearestTmpStop.walking_minutes} mnt
             </span>
           </div>
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <div className="rounded-xl bg-white/90 border border-[#E8E0D5] p-2.5">
-            <p className="text-[11px] text-[#6A5D5A]">Sewa Kamar</p>
-            <p className="font-extrabold text-[#261B19] tabular-nums">
-              {formatRupiah(activeCalc.base_rent)}
+          <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+            <div className="flex items-center justify-between text-[11px] text-[#E8E0D5]/80">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#E8C589]" />
+                Sewa
+              </span>
+              <span className="tabular-nums font-bold">{pct(rentPart)}%</span>
+            </div>
+            <p className="mt-1 font-extrabold text-white tabular-nums">
+              {rentPart > 0 ? formatRupiah(rentPart * horizonMonths) : 'Rp0'}
             </p>
           </div>
-          <div className="rounded-xl bg-white/90 border border-[#E8E0D5] p-2.5">
-            <p className="text-[11px] text-[#6A5D5A]">Utilitas Kost</p>
-            <p className="font-extrabold text-[#261B19] tabular-nums">
-              {activeCalc.mandatory_fees_total + activeCalc.optional_fees_total > 0
-                ? formatRupiah(activeCalc.mandatory_fees_total + activeCalc.optional_fees_total)
-                : 'Rp0'}
+          <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+            <div className="flex items-center justify-between text-[11px] text-[#E8E0D5]/80">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+                Utilitas
+              </span>
+              <span className="tabular-nums font-bold">{pct(utilPart)}%</span>
+            </div>
+            <p className="mt-1 font-extrabold text-white tabular-nums">
+              {utilPart > 0 ? formatRupiah(utilPart * horizonMonths) : 'Rp0'}
             </p>
           </div>
-          <div className="rounded-xl bg-white/90 border border-[#E8E0D5] p-2.5">
-            <p className="text-[11px] text-[#6A5D5A]">Ongkos Kampus</p>
-            <p className="font-extrabold text-[#261B19] tabular-nums">
-              {activeCalc.estimated_transport_monthly > 0
-                ? formatRupiah(activeCalc.estimated_transport_monthly)
-                : 'Rp0'}
+          <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+            <div className="flex items-center justify-between text-[11px] text-[#E8E0D5]/80">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
+                Ongkos
+              </span>
+              <span className="tabular-nums font-bold">{pct(transportPart)}%</span>
+            </div>
+            <p className="mt-1 font-extrabold text-white tabular-nums">
+              {transportPart > 0 ? formatRupiah(transportPart * horizonMonths) : 'Rp0'}
             </p>
           </div>
-          <div className="rounded-xl bg-white/90 border border-[#E8E0D5] p-2.5">
-            <p className="text-[11px] text-[#6A5D5A]">Harian / Makan</p>
-            <p className="font-extrabold text-[#261B19] tabular-nums">
-              {activeCalc.extra_monthly_budget > 0
-                ? formatRupiah(activeCalc.extra_monthly_budget)
-                : 'Rp0'}
+          <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+            <div className="flex items-center justify-between text-[11px] text-[#E8E0D5]/80">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#A7F3D0]" />
+                Harian
+              </span>
+              <span className="tabular-nums font-bold">{pct(foodPart)}%</span>
+            </div>
+            <p className="mt-1 font-extrabold text-white tabular-nums">
+              {foodPart > 0 ? formatRupiah(foodPart * horizonMonths) : 'Rp0'}
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-t border-[#E8C589]/70 pt-3">
-          <div>
-            <p className="text-xs font-semibold text-[#5C4E4B]">
-              Total Estimasi Rutin / Bulan {calculating ? '(menghitung...)' : ''}
-            </p>
-            {activeCalc.one_time_fees_total > 0 && (
-              <p className="text-[11px] text-[#6A5D5A]">
-                Termasuk biaya awal sekali bayar ({formatRupiah(activeCalc.one_time_fees_total)}):{' '}
-                <strong className="text-[#261B19]">
-                  {formatRupiah(activeCalc.first_month_total_estimate)}
-                </strong>{' '}
-                di bulan pertama.
-              </p>
-            )}
-          </div>
-          <p className="text-2xl font-extrabold text-[#790F13] tabular-nums flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-[#C58B39]" />
-            {activeCalc.total_monthly_living_cost > 0
-              ? formatRupiah(activeCalc.total_monthly_living_cost)
-              : 'Hubungi Pemilik'}
-          </p>
         </div>
       </div>
     </section>

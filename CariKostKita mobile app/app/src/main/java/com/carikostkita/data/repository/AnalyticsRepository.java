@@ -2,8 +2,11 @@ package com.carikostkita.data.repository;
 
 import android.content.Context;
 import com.carikostkita.data.remote.FastApiAnalyticsService;
+import com.carikostkita.data.remote.FastApiOwnerStatsService;
 import com.carikostkita.data.remote.SupabaseClient;
 import com.carikostkita.data.model.OwnerKostStat;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +19,7 @@ import retrofit2.Response;
 public class AnalyticsRepository extends BaseRepository {
 
     private final FastApiAnalyticsService fastApi;
+    private final FastApiOwnerStatsService ownerStatsService;
 
     public static final String SEARCH = "search";
     public static final String VIEW_DETAIL = "view_detail";
@@ -26,6 +30,7 @@ public class AnalyticsRepository extends BaseRepository {
     public AnalyticsRepository(Context context) {
         super(context);
         this.fastApi = SupabaseClient.getInstance().createAnalyticsService();
+        this.ownerStatsService = SupabaseClient.getInstance().createOwnerStatsService();
     }
 
     /** Catat event tanpa menunggu; kegagalan diabaikan agar tidak mengganggu pengguna. */
@@ -72,8 +77,30 @@ public class AnalyticsRepository extends BaseRepository {
 
     public void ownerKostStats(DataCallback<List<OwnerKostStat>> callback) {
         async("ownerKostStats", callback, () -> {
-            List<JsonObject> rows = check("ownerKostStats", db.rpcRows("owner_kost_stats", new HashMap<>()).execute());
             List<OwnerKostStat> list = new ArrayList<>();
+            Response<JsonObject> api = ownerStatsService.getMyKostBreakdown().execute();
+            if (api.isSuccessful() && api.body() != null && api.body().has("data")) {
+                JsonArray rows = api.body().getAsJsonArray("data");
+                if (rows != null) {
+                    for (JsonElement el : rows) {
+                        if (!el.isJsonObject()) continue;
+                        JsonObject o = el.getAsJsonObject();
+                        OwnerKostStat s = new OwnerKostStat();
+                        s.kostId = str(o, "kost_id");
+                        s.namaKost = str(o, "nama_kost");
+                        s.dilihat = integer(o, "dilihat", 0);
+                        s.disimpan = integer(o, "disimpan", 0);
+                        s.chat = integer(o, "chat", 0);
+                        s.survei = integer(o, "survei", 0);
+                        list.add(s);
+                    }
+                }
+                return list;
+            }
+            if (api.code() != 404) {
+                check("ownerKostStats", api);
+            }
+            List<JsonObject> rows = check("ownerKostStats", db.rpcRows("owner_kost_stats", new HashMap<>()).execute());
             if (rows != null) for (JsonObject o : rows) {
                 OwnerKostStat s = new OwnerKostStat();
                 s.kostId = str(o, "kost_id");

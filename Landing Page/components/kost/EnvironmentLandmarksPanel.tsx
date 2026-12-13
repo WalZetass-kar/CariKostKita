@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bus,
+  CheckCircle2,
   Compass,
   Footprints,
   GraduationCap,
@@ -10,7 +11,6 @@ import {
   MapPin,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
 } from 'lucide-react';
 import type { KostEnvironmentData, LandmarkCategory, NearbyLandmarkItem } from '@/lib/types';
 import { formatDistanceLabel } from '@/lib/slug';
@@ -115,10 +115,18 @@ export function EnvironmentLandmarksPanel({
 
   if (loading) {
     return (
-      <section className="rounded-2xl border border-[#E8E0D5] bg-white p-5 space-y-2">
-        <p className="text-xs font-bold text-[#6A5D5A]">
-          Memuat indikator lingkungan, rute Halte Trans Metro Pekanbaru &amp; fasilitas sekitar...
-        </p>
+      <section className="rounded-2xl border border-[#E8E0D5] bg-white p-5 sm:p-6 space-y-4 animate-pulse" aria-label="Memuat indikator lingkungan">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-[#EFE9DF]" />
+          <div className="space-y-2 flex-1">
+            <div className="h-4 w-1/2 rounded bg-[#EFE9DF]" />
+            <div className="h-3 w-3/4 rounded bg-[#F6F2EA]" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="h-14 rounded-xl bg-[#F6F2EA]" />
+          <div className="h-14 rounded-xl bg-[#F6F2EA]" />
+        </div>
       </section>
     );
   }
@@ -168,7 +176,7 @@ export function EnvironmentLandmarksPanel({
               className={`rounded-xl border px-3.5 py-2.5 ${badgeToneClass(badge.tone)}`}
             >
               <p className="flex items-center gap-1.5 text-xs font-extrabold">
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {badge.label}
               </p>
               <p className="mt-0.5 text-[11px] opacity-90">{badge.detail}</p>

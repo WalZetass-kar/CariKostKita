@@ -5,11 +5,9 @@ import Link from 'next/link';
 import {
   Building2,
   Calculator,
-  Coins,
   ExternalLink,
   MapPin,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import type { KostItem, KostRoom, TransportMode } from '@/lib/types';
 import { buildKostSlug, formatRupiah } from '@/lib/slug';
@@ -42,6 +40,7 @@ export default function AppKalkulatorBiayaHidupPage() {
   const [manualTransport, setManualTransport] = useState<TransportMode>('TRANS_METRO');
   const [manualCommuteDays, setManualCommuteDays] = useState<number>(22);
   const [manualFoodBudget, setManualFoodBudget] = useState<number>(650000);
+  const [manualHorizon, setManualHorizon] = useState<1 | 6 | 12>(1);
 
   useEffect(() => {
     let active = true;
@@ -439,41 +438,83 @@ export default function AppKalkulatorBiayaHidupPage() {
             />
           </div>
 
-          <div className="rounded-2xl border border-[#E8C589] bg-gradient-to-br from-[#FCF6EC] to-[#FCFAF5] p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#790F13]">
-              <Coins className="h-4 w-4" />
-              Ringkasan Estimasi Biaya Hidup Bulanan
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div className="rounded-xl border border-[#E8E0D5] bg-white p-3">
-                <p className="text-[11px] text-[#6A5D5A]">Sewa Kamar</p>
-                <p className="font-extrabold text-[#261B19] tabular-nums">{formatRupiah(manualRent)}</p>
-              </div>
-              <div className="rounded-xl border border-[#E8E0D5] bg-white p-3">
-                <p className="text-[11px] text-[#6A5D5A]">Total Utilitas</p>
-                <p className="font-extrabold text-[#261B19] tabular-nums">
-                  {manualUtilityTotal > 0 ? formatRupiah(manualUtilityTotal) : 'Rp0'}
+          <div className="rounded-2xl border border-[#4B0B0E] bg-[#290406] text-[#FCFAF5] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#E8C589]">
+                  Ringkasan Simulasi Mandiri
+                </p>
+                <p className="text-xs text-[#E8E0D5]/80">
+                  {manualHorizon === 1 ? 'Estimasi bulanan' : `Proyeksi ${manualHorizon} bulan (${manualHorizon === 6 ? '1 Semester' : '1 Tahun'})`}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E8E0D5] bg-white p-3">
-                <p className="text-[11px] text-[#6A5D5A]">Transport ({manualCampus})</p>
-                <p className="font-extrabold text-[#261B19] tabular-nums">
-                  {manualTransportCost > 0 ? formatRupiah(manualTransportCost) : 'Rp0'}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#E8E0D5] bg-white p-3">
-                <p className="text-[11px] text-[#6A5D5A]">Makan &amp; Harian</p>
-                <p className="font-extrabold text-[#261B19] tabular-nums">
-                  {manualFoodBudget > 0 ? formatRupiah(manualFoodBudget) : 'Rp0'}
-                </p>
+              <div className="inline-flex rounded-xl border border-[#4B0B0E] bg-[#1C0204] p-0.5 text-[11px] font-bold">
+                {([1, 6, 12] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setManualHorizon(m)}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      manualHorizon === m
+                        ? 'bg-[#790F13] text-[#E8C589]'
+                        : 'text-[#E8E0D5]/75 hover:text-white'
+                    }`}
+                  >
+                    {m === 1 ? '1 Bln' : m === 6 ? '6 Bln' : '12 Bln'}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="flex items-center justify-between border-t border-[#E8C589]/70 pt-3">
-              <span className="text-xs font-bold text-[#5C4E4B]">Total Estimasi / Bulan</span>
-              <span className="text-2xl font-extrabold text-[#790F13] tabular-nums flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-[#C58B39]" />
-                {formatRupiah(manualGrandTotal)}
+
+            <div className="border-y border-[#4B0B0E] py-3.5 flex flex-wrap items-end justify-between gap-2">
+              <p className="text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
+                {formatRupiah(manualGrandTotal * manualHorizon)}
+              </p>
+              <span className="text-xs text-[#E8E0D5]/80 tabular-nums">
+                {manualHorizon === 1 ? 'per bulan' : `${formatRupiah(manualGrandTotal)}/bln`}
               </span>
+            </div>
+
+            {manualGrandTotal > 0 && (
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#4B0B0E]">
+                {manualRent > 0 && (
+                  <div style={{ width: `${Math.round((manualRent / manualGrandTotal) * 100)}%` }} className="bg-[#E8C589]" />
+                )}
+                {manualUtilityTotal > 0 && (
+                  <div style={{ width: `${Math.round((manualUtilityTotal / manualGrandTotal) * 100)}%` }} className="bg-[#D97706]" />
+                )}
+                {manualTransportCost > 0 && (
+                  <div style={{ width: `${Math.round((manualTransportCost / manualGrandTotal) * 100)}%` }} className="bg-[#38BDF8]" />
+                )}
+                {manualFoodBudget > 0 && (
+                  <div style={{ width: `${Math.round((manualFoodBudget / manualGrandTotal) * 100)}%` }} className="bg-[#A7F3D0]" />
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+                <p className="text-[11px] text-[#E8E0D5]/80">Sewa Kamar</p>
+                <p className="mt-1 font-extrabold text-white tabular-nums">{formatRupiah(manualRent * manualHorizon)}</p>
+              </div>
+              <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+                <p className="text-[11px] text-[#E8E0D5]/80">Total Utilitas</p>
+                <p className="mt-1 font-extrabold text-white tabular-nums">
+                  {manualUtilityTotal > 0 ? formatRupiah(manualUtilityTotal * manualHorizon) : 'Rp0'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+                <p className="text-[11px] text-[#E8E0D5]/80">Transport ({manualCampus})</p>
+                <p className="mt-1 font-extrabold text-white tabular-nums">
+                  {manualTransportCost > 0 ? formatRupiah(manualTransportCost * manualHorizon) : 'Rp0'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#4B0B0E] bg-[#3B080A] p-3">
+                <p className="text-[11px] text-[#E8E0D5]/80">Makan &amp; Harian</p>
+                <p className="mt-1 font-extrabold text-white tabular-nums">
+                  {manualFoodBudget > 0 ? formatRupiah(manualFoodBudget * manualHorizon) : 'Rp0'}
+                </p>
+              </div>
             </div>
           </div>
         </section>

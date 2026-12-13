@@ -107,3 +107,95 @@ def read_owner_performance(
             "total_verified_revenue": total_verified_revenue,
         }
     }
+
+
+@router.get("/kost-breakdown")
+def read_owner_kost_breakdown(
+    context: AuthenticatedContext = Depends(get_authenticated_context),
+) -> dict[str, Any]:
+    """Return per-kost engagement metrics (views, favorites, chats, surveys) for owner dashboard."""
+    user_id = get_app_user_id(context)
+    db = context.database
+    try:
+        kosts = (
+            db.table("kosts")
+            .select("id,name")
+            .eq("owner_id", user_id)
+            .order("created_at", desc=True)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:
+        logger.warning("Failed to fetch owner kosts for breakdown: %s", exc)
+        return {"data": []}
+
+    kost_ids = [int(k["id"]) for k in kosts if k.get("id") is not None]
+    if not kost_ids:
+        return {"data": []}
+
+    kost_id_strs = [str(kid) for kid in kost_ids]
+    views_map: dict[int, int] = {}
+    favs_map: dict[int, int] = {}
+    chats_map: dict[int, int] = {}
+    surveys_map: dict[int, int] = {}
+
+    try:
+        ev_rows = (
+            db.table("app_events")
+            .select("kost_id")
+            .eq("event", "view_detail")
+            .in_("kost_id", kost_id_strs)
+            .execute()
+            .data
+            or []
+        )
+        for r in ev_rows:
+            try:
+                kid = int(r["kost_id"])
+                views_map[kid] = views_map.get(kid, 0) + 1
+            except (TypeError, ValueError):
+                pass
+    except Exception:
+        pass
+
+    try:
+        f_rows = db.table("favorites").select("kost_id").in_("kost_id", kost_ids).execute().data or []
+        for r in f_rows:
+            if r.get("kost_id") is not None:
+                kid = int(r["kost_id"])
+                favs_map[kid] = favs_map.get(kid, 0) + 1
+    except Exception:
+        pass
+
+    try:
+        c_rows = db.table("chats").select("kost_id").in_("kost_id", kost_ids).execute().data or []
+        for r in c_rows:
+            if r.get("kost_id") is not None:
+                kid = int(r["kost_id"])
+                chats_map[kid] = chats_map.get(kid, 0) + 1
+    except Exception:
+        pass
+
+    try:
+        s_rows = db.table("survey_requests").select("kost_id").in_("kost_id", kost_ids).execute().data or []
+        for r in s_rows:
+            if r.get("kost_id") is not None:
+                kid = int(r["kost_id"])
+                surveys_map[kid] = surveys_map.get(kid, 0) + 1
+    except Exception:
+        pass
+
+    items = [
+        {
+            "kost_id": str(k["id"]),
+            "nama_kost": k.get("name") or f"Kost #{k['id']}",
+            "dilihat": views_map.get(int(k["id"]), 0),
+            "disimpan": favs_map.get(int(k["id"]), 0),
+            "chat": chats_map.get(int(k["id"]), 0),
+            "survei": surveys_map.get(int(k["id"]), 0),
+        }
+        for k in kosts
+        if k.get("id") is not None
+    ]
+    return {"data": items}

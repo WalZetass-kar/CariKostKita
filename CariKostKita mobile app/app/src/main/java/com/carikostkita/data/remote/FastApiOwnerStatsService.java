@@ -13,6 +13,9 @@ public interface FastApiOwnerStatsService {
     @GET("api/v1/me/owner-stats/favorites")
     Call<JsonObject> getMyFavoriteCount(@Header("Authorization") String bearerToken);
 
+    @GET("api/v1/me/owner-stats/kost-breakdown")
+    Call<JsonObject> getMyKostBreakdown();
+
     @GET("api/v1/owner/ledger/summary")
     Call<JsonObject> getLedgerSummary(
             @Query("kost_id") Long kostId,
