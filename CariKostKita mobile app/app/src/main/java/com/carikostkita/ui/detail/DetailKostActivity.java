@@ -876,18 +876,44 @@ public class DetailKostActivity extends AppCompatActivity {
                             com.google.gson.JsonArray stops = data.getAsJsonArray("nearest_tmp_stops");
                             if (stops.size() > 0) {
                                 StringBuilder sb = new StringBuilder("Halte Trans Metro Terdekat:\n");
+                                com.google.gson.JsonObject firstStop = null;
                                 for (com.google.gson.JsonElement el : stops) {
                                     if (!el.isJsonObject()) continue;
                                     com.google.gson.JsonObject s = el.getAsJsonObject();
+                                    if (firstStop == null) firstStop = s;
                                     String name = s.has("name") ? s.get("name").getAsString() : "Halte TMP";
                                     double dist = s.has("distance_km") ? s.get("distance_km").getAsDouble() : 0;
                                     int walk = s.has("walking_minutes") ? s.get("walking_minutes").getAsInt() : 0;
                                     sb.append("• ").append(name)
                                             .append(" (").append(String.format(java.util.Locale.US, "%.1f km", dist))
                                             .append(", ~").append(walk).append(" mnt jalan kaki)\n");
+
+                                    // Tambahkan marker Halte TMP ke miniMap OSMDroid
+                                    if (miniMap != null && s.has("latitude") && s.has("longitude")) {
+                                        double sLat = s.get("latitude").getAsDouble();
+                                        double sLng = s.get("longitude").getAsDouble();
+                                        org.osmdroid.views.overlay.Marker tmpMarker = new org.osmdroid.views.overlay.Marker(miniMap);
+                                        tmpMarker.setPosition(new org.osmdroid.util.GeoPoint(sLat, sLng));
+                                        tmpMarker.setIcon(ContextCompat.getDrawable(DetailKostActivity.this, R.drawable.ic_location_pin));
+                                        tmpMarker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM);
+                                        tmpMarker.setTitle(name);
+                                        miniMap.getOverlays().add(tmpMarker);
+                                    }
                                 }
+                                if (miniMap != null) miniMap.invalidate();
                                 tvTmp.setText(sb.toString().trim());
                                 tvTmp.setVisibility(View.VISIBLE);
+
+                                com.google.android.material.button.MaterialButton btnRouteTmp = findViewById(R.id.btn_detail_route_tmp);
+                                if (btnRouteTmp != null && firstStop != null && firstStop.has("latitude") && firstStop.has("longitude")) {
+                                    final double tmpLat = firstStop.get("latitude").getAsDouble();
+                                    final double tmpLng = firstStop.get("longitude").getAsDouble();
+                                    final String tmpName = firstStop.has("name") ? firstStop.get("name").getAsString() : "Halte Trans Metro Pekanbaru";
+                                    btnRouteTmp.setVisibility(View.VISIBLE);
+                                    btnRouteTmp.setOnClickListener(v -> IntentHelper.openGoogleMaps(
+                                            DetailKostActivity.this, tmpLat, tmpLng, tmpName
+                                    ));
+                                }
                             }
                         }
 

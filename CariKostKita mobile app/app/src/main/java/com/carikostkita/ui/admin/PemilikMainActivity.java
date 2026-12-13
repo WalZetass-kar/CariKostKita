@@ -336,6 +336,9 @@ public class PemilikMainActivity extends AppCompatActivity implements
                     i.putExtra(com.carikostkita.ui.booking.BookingListActivity.EXTRA_SCOPE, "owner");
                     startActivity(i);
                 });
+        com.carikostkita.util.SettingRowBinder.bind(findViewById(R.id.item_pemilik_utility_fees), R.drawable.ic_bolt,
+                "Komponen Utilitas & Halte TMP", "Atur rincian biaya utilitas & sinkronkan lokasi sekitar",
+                v -> startActivity(new Intent(this, com.carikostkita.ui.utility.OwnerUtilityFeesActivity.class)));
         com.carikostkita.util.SettingRowBinder.bind(findViewById(R.id.item_pemilik_delete_account), R.drawable.ic_delete,
                 "Hapus Akun", "Akun dan semua kost milikmu dihapus permanen",
                 v -> com.carikostkita.util.AccountDeletion.confirm(this));

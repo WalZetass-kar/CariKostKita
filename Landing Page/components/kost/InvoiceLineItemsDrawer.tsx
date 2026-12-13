@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Receipt, Save, Trash2 } from 'lucide-react';
+import { Download, Plus, Receipt, Save, Trash2 } from 'lucide-react';
 import type {
   InvoiceItem,
   InvoiceLineItem,
   InvoiceLineItemType,
   InvoiceLineItemsResponse,
+  KostFeeComponent,
 } from '@/lib/types';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { formatRupiah } from '@/lib/slug';
@@ -14,6 +15,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/providers/AppProviders';
 
 interface DraftLine {
+  fee_component_id?: number | null;
   item_type: InvoiceLineItemType;
   description: string;
   quantity: number;
@@ -34,6 +36,7 @@ export function InvoiceLineItemsModal({
 }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<InvoiceLineItemsResponse | null>(null);
   const [drafts, setDrafts] = useState<DraftLine[]>([]);
@@ -93,6 +96,45 @@ export function InvoiceLineItemsModal({
   const discountAmount = Number(detail?.discount_amount || 0);
   const projectedTotal = Math.max(0, Math.round(draftSubtotal - discountAmount));
 
+  const handleLoadFromKostFees = async () => {
+    if (!invoice || !canEdit) return;
+    setLoadingTemplate(true);
+    try {
+      const res = await bffFetch<{ data: KostFeeComponent[] }>(
+        `/api/bff/api/v1/owner/kosts/${invoice.kost_id}/fees`
+      );
+      const fees = Array.isArray(res?.data)
+        ? res.data.filter((f) => f.is_active && f.billing_type !== 'INCLUDED')
+        : [];
+      if (fees.length === 0) {
+        toast({ title: 'Belum ada komponen biaya aktif pada kost ini', kind: 'info' });
+        return;
+      }
+      const existingBase =
+        drafts.find((d) => d.item_type === 'BASE_RENT') || {
+          item_type: 'BASE_RENT' as InvoiceLineItemType,
+          description: `Sewa Kamar ${invoice.nama_kost || ''}`.trim(),
+          quantity: 1,
+          unit_price: Number(invoice.amount || 0),
+          notes: '',
+        };
+      const feeLines: DraftLine[] = fees.map((f) => ({
+        fee_component_id: f.id,
+        item_type: 'UTILITY',
+        description: f.name,
+        quantity: 1,
+        unit_price: Number(f.amount || 0),
+        notes: f.unit_label || '',
+      }));
+      setDrafts([existingBase, ...feeLines]);
+      toast({ title: `${feeLines.length} komponen utilitas kost dimuat ke tagihan`, kind: 'success' });
+    } catch {
+      toast({ title: 'Gagal memuat komponen biaya kost', kind: 'error' });
+    } finally {
+      setLoadingTemplate(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!invoice || !canEdit) return;
@@ -107,6 +149,7 @@ export function InvoiceLineItemsModal({
         method: 'PUT',
         body: JSON.stringify({
           items: cleaned.map((d) => ({
+            fee_component_id: d.fee_component_id ?? null,
             item_type: d.item_type,
             description: d.description.trim(),
             quantity: Math.max(0.01, Number(d.quantity || 1)),
@@ -224,19 +267,30 @@ export function InvoiceLineItemsModal({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setDrafts((prev) => [
-                ...prev,
-                { item_type: 'UTILITY', description: '', quantity: 1, unit_price: 0, notes: '' },
-              ])
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#790F13] bg-[#FDF2F2] px-3 py-1.5 text-xs font-extrabold text-[#790F13]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tambah Baris Utilitas / Item
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setDrafts((prev) => [
+                  ...prev,
+                  { item_type: 'UTILITY', description: '', quantity: 1, unit_price: 0, notes: '' },
+                ])
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#790F13] bg-[#FDF2F2] px-3 py-1.5 text-xs font-extrabold text-[#790F13]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Baris Utilitas / Item
+            </button>
+            <button
+              type="button"
+              disabled={loadingTemplate}
+              onClick={() => void handleLoadFromKostFees()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C589] bg-[#FCF6EC] px-3 py-1.5 text-xs font-extrabold text-[#790F13] hover:bg-[#FDF2F2] disabled:opacity-60"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {loadingTemplate ? 'Memuat...' : 'Muat dari Komponen Biaya Kost'}
+            </button>
+          </div>
 
           <div className="rounded-xl border border-[#E8C589] bg-[#FCF6EC] p-3.5 space-y-1 text-xs">
             <div className="flex justify-between">

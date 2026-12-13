@@ -264,3 +264,8 @@ erDiagram
 **Catatan BFF (`Landing Page/app/api/bff/[...path]/route.ts`):**
 - `GET /api/v1/landmarks` dan `GET /api/v1/kost/{kost_id}/landmarks` terbuka publik.
 - Mutasi `api/v1/landmarks` (selain `GET`, termasuk `POST /api/v1/landmarks/sync/{kost_id}`) wajib ditandai privat pada `isPrivateRequest()` di `route.ts`, sementara `api/v1/admin` sudah ada di `PRIVATE_PREFIXES`.
+
+**Titik Akses UI Web & Android:**
+- **Pencari (Web):** Panel indikator lingkungan & rute Halte TMP + pin peta Leaflet pada `/kost/[slug]` & `/app/kost/[slug]`, serta toggle *"Tampilkan Halte Trans Metro"* dan filter cepat *"Dekat Halte TMP (<= 1,5 km)"* pada peta `/cari`.
+- **Pencari (Android):** Kartu indikator lingkungan + pin Halte TMP pada mini map OSMDroid + tombol *"Buka Rute ke Halte Trans Metro Terdekat"* di `DetailKostActivity`, serta chip *"Halte TMP"* di `MapSearchActivity`.
+- **Pemilik (Web & Android):** Tombol 1-klik *"Sinkronkan Jarak Halte TMP"* di `/pemilik/properti/[id]` dan `OwnerUtilityFeesActivity`.

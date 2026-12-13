@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bus,
   Calculator,
   CheckCircle2,
   Coins,
@@ -10,11 +11,13 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type {
+  KostEnvironmentData,
   KostFeeComponent,
   KostFeeSummary,
   KostItem,
   KostRoom,
   LivingCostCalculation,
+  NearbyLandmarkItem,
   TransportMode,
 } from '@/lib/types';
 import { PEKANBARU_CAMPUSES } from '@/lib/landing-catalog';
@@ -25,6 +28,12 @@ const TRANSPORT_OPTIONS: Array<{ value: TransportMode; label: string; hint: stri
   { value: 'MOTOR', label: 'Motor Pribadi', hint: 'Estimasi BBM' },
   { value: 'OJOL', label: 'Ojek Online', hint: 'Tarif jarak' },
   { value: 'JALAN_KAKI', label: 'Jalan Kaki', hint: 'Rp0' },
+];
+
+const DAILY_BUDGET_PRESETS: Array<{ label: string; amount: number }> = [
+  { label: 'Hemat', amount: 450000 },
+  { label: 'Standar', amount: 650000 },
+  { label: 'Nyaman', amount: 1000000 },
 ];
 
 function billingTypeLabel(billingType: string): string {
@@ -61,6 +70,29 @@ export function LivingCostCalculator({
   const [extraBudget, setExtraBudget] = useState<number>(600000);
   const [serverCalc, setServerCalc] = useState<LivingCostCalculation | null>(null);
   const [calculating, setCalculating] = useState(false);
+  const [nearestTmpStop, setNearestTmpStop] = useState<NearbyLandmarkItem | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/bff/api/v1/kost/${kost.id}/landmarks?radius_km=6&category=HALTE_TMP&limit=1`, {
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const env = json.data as KostEnvironmentData;
+        const firstStop = Array.isArray(env.nearest_tmp_stops) && env.nearest_tmp_stops.length > 0
+          ? env.nearest_tmp_stops[0]
+          : null;
+        setNearestTmpStop(firstStop);
+      })
+      .catch(() => {
+        if (active) setNearestTmpStop(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [kost.id]);
 
   useEffect(() => {
     if (selectedRoomId !== undefined) {
@@ -401,6 +433,22 @@ export function LivingCostCalculator({
             onChange={(e) => setExtraBudget(Math.max(0, Number(e.target.value || 0)))}
             className="w-full min-h-[42px] rounded-xl border border-[#D8CEBF] bg-white px-3 text-xs font-semibold text-[#261B19] focus:border-[#790F13] focus:outline-none tabular-nums"
           />
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {DAILY_BUDGET_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setExtraBudget(preset.amount)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  extraBudget === preset.amount
+                    ? 'border-[#790F13] bg-[#790F13] text-white'
+                    : 'border-[#E8E0D5] bg-[#FCFAF5] text-[#5C4E4B] hover:border-[#790F13]'
+                }`}
+              >
+                {preset.label} ({formatRupiah(preset.amount)})
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -420,6 +468,21 @@ export function LivingCostCalculator({
             </span>
           )}
         </div>
+
+        {transportMode === 'TRANS_METRO' && nearestTmpStop && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2 text-[11px] text-teal-900">
+            <div className="flex items-center gap-2 min-w-0">
+              <Bus className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <span className="font-bold truncate">
+                Halte terdekat: {nearestTmpStop.name}
+                {nearestTmpStop.corridor_info ? ` (${nearestTmpStop.corridor_info})` : ''}
+              </span>
+            </div>
+            <span className="shrink-0 font-extrabold tabular-nums">
+              {formatDistanceLabel(nearestTmpStop.distance_km)} · ~{nearestTmpStop.walking_minutes} mnt jalan kaki
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
           <div className="rounded-xl bg-white/90 border border-[#E8E0D5] p-2.5">
