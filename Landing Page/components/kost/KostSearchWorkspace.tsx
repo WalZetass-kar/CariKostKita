@@ -190,29 +190,48 @@ export function KostSearchWorkspace({
   );
   const [showFilters, setShowFilters] = useState(false);
   const [showTmpLayer, setShowTmpLayer] = useState(false);
+  const [onlyNearTmp, setOnlyNearTmp] = useState(false);
   const [tmpLandmarks, setTmpLandmarks] = useState<AreaLandmarkItem[]>([]);
   const [loadingTmpLayer, setLoadingTmpLayer] = useState(false);
+
+  const ensureTmpLandmarksLoaded = useCallback(async () => {
+    if (tmpLandmarks.length > 0) return tmpLandmarks;
+    setLoadingTmpLayer(true);
+    try {
+      const res = await fetch('/api/bff/api/v1/landmarks?category=HALTE_TMP&limit=50', {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? (json.data as AreaLandmarkItem[]) : [];
+        setTmpLandmarks(rows);
+        return rows;
+      }
+    } catch {
+      // Ignore optional map layer load error
+    } finally {
+      setLoadingTmpLayer(false);
+    }
+    return [] as AreaLandmarkItem[];
+  }, [tmpLandmarks]);
 
   const toggleTmpLayer = useCallback(async () => {
     const next = !showTmpLayer;
     setShowTmpLayer(next);
-    if (next && tmpLandmarks.length === 0) {
-      setLoadingTmpLayer(true);
-      try {
-        const res = await fetch('/api/bff/api/v1/landmarks?category=HALTE_TMP&limit=50', {
-          cache: 'no-store',
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setTmpLandmarks(Array.isArray(json?.data) ? json.data : []);
-        }
-      } catch {
-        // Ignore optional map layer load error
-      } finally {
-        setLoadingTmpLayer(false);
-      }
+    if (!next) setOnlyNearTmp(false);
+    if (next) {
+      await ensureTmpLandmarksLoaded();
     }
-  }, [showTmpLayer, tmpLandmarks.length]);
+  }, [showTmpLayer, ensureTmpLandmarksLoaded]);
+
+  const toggleOnlyNearTmp = useCallback(async () => {
+    const next = !onlyNearTmp;
+    setOnlyNearTmp(next);
+    if (next) {
+      setShowTmpLayer(true);
+      await ensureTmpLandmarksLoaded();
+    }
+  }, [onlyNearTmp, ensureTmpLandmarksLoaded]);
 
   // Draft state inside Filter Modal (so X / backdrop cancels without mutating live filters)
   const [draftTipeKost, setDraftTipeKost] = useState(tipeKost);
@@ -436,7 +455,21 @@ export function KostSearchWorkspace({
   }, [items, hasCustomAnchor, mapAnchor.lat, mapAnchor.lng, sort]);
 
   const sortedMapItems = useMemo(() => {
-    const withDist = mapItems.map((kost) => {
+    const filteredSource =
+      onlyNearTmp && tmpLandmarks.length > 0
+        ? mapItems.filter((kost) => {
+            const lat = Number(kost.latitude);
+            const lng = Number(kost.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+              return false;
+            }
+            return tmpLandmarks.some(
+              (lm) => calculateHaversineKm(lat, lng, Number(lm.latitude), Number(lm.longitude)) <= 1.5
+            );
+          })
+        : mapItems;
+
+    const withDist = filteredSource.map((kost) => {
       const lat = Number(kost.latitude);
       const lng = Number(kost.longitude);
       const dist =
@@ -452,7 +485,7 @@ export function KostSearchWorkspace({
       return a.distanceKm - b.distanceKm;
     });
     return withDist;
-  }, [mapItems, mapAnchor.lat, mapAnchor.lng]);
+  }, [mapItems, mapAnchor.lat, mapAnchor.lng, onlyNearTmp, tmpLandmarks]);
 
   const openFilterModal = () => {
     setDraftTipeKost(tipeKost);
@@ -1003,7 +1036,7 @@ export function KostSearchWorkspace({
                     Menampilkan <strong className="text-[#261B19]">{sortedMapItems.length}</strong> kost
                     berkoordinat aktif (diurutkan terdekat dari titik peta)
                   </span>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void toggleTmpLayer()}
@@ -1018,6 +1051,17 @@ export function KostSearchWorkspace({
                         : showTmpLayer
                           ? `Halte Trans Metro Aktif (${tmpLandmarks.length})`
                           : 'Tampilkan Halte Trans Metro'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleOnlyNearTmp()}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                        onlyNearTmp
+                          ? 'border-[#790F13] bg-[#790F13] text-white'
+                          : 'border-[#D8CEBF] bg-white text-[#5C4E4B] hover:border-[#790F13] hover:text-[#790F13]'
+                      }`}
+                    >
+                      {onlyNearTmp ? 'Filter: Dekat Halte TMP (<= 1,5 km)' : 'Dekat Halte TMP (<= 1,5 km)'}
                     </button>
                     <button
                       type="button"

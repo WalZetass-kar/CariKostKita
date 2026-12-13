@@ -36,6 +36,7 @@ import {
   Ticket,
   Wallet,
   FileText,
+  Calculator,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
@@ -240,6 +241,7 @@ export function PortalShell({
         { href: '/app', label: 'Beranda', icon: Home },
         { href: '/app/cari', label: 'Cari Kost', icon: Search },
         { href: '/app/asisten', label: 'Asisten AI', icon: Sparkles },
+        { href: '/app/kalkulator', label: 'Kalkulator Biaya Hidup', icon: Calculator },
         { href: '/app/favorit', label: 'Favorit', icon: Heart },
         { href: '/app/waitlist', label: 'Waitlist Kamar', icon: Bell },
         { href: '/app/roommate', label: 'Cari Teman Sekamar', icon: Users },

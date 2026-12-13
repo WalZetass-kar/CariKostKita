@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **Biaya Tambahan Kost** | Teks bebas tunggal (`biaya_tambahan`) / harga dasar `price_min` | Tabel terstruktur `public.kost_fee_components` (listrik, air, kebersihan, parkir, WiFi, dll.) dengan tipe tagihan & sifat wajib/opsional | Tidak menghapus/mengubah kolom `public.kosts` maupun output `_enrich_kost()` di `app/kosts.py` |
 | **Rincian Tagihan (Invoice)** | Hanya nominal total `public.invoices.amount` | Tabel additive `public.invoice_line_items` (FK `BIGINT` ke `invoices.id`), sinkron otomatis dengan `invoices.amount` serta menjaga `discount_amount` (Fitur H) | Invoice v1 tanpa `invoice_line_items` tetap mengembalikan `200 OK` (`line_items: []`, `is_legacy_invoice: true`); tidak merusak modul Pembayaran (Ihwal) & Pembukuan (Ezar) |
-| **Estimasi Biaya Bulanan** | Simulasi perkalian `harga * bulan` sederhana | **Kalkulator Biaya Hidup Bulanan** interaktif (sewa kamar + komponen utilitas + estimasi ongkos transportasi ke kampus Pekanbaru berbasis Haversine + anggaran harian opsional) | Di-load client-side non-blocking di halaman detail kost agar tidak memperlambat SSR `/` atau `/cari` |
+| **Estimasi Biaya Bulanan** | Simulasi perkalian `harga * bulan` sederhana | **Kalkulator Biaya Hidup Bulanan** interaktif (sewa kamar + utilitas + ongkos Haversine ke kampus + preset anggaran + sinergi Halte TMP terdekat), tersedia di halaman detail kost, menu sidebar `/app/kalkulator` (Web), serta menu Profil -> `LivingCostCalculatorActivity` (Android) lengkap dengan mode Simulasi Mandiri | Di-load client-side non-blocking di halaman detail kost agar tidak memperlambat SSR `/` atau `/cari` |
 
 ---
 
@@ -310,3 +310,8 @@ erDiagram
 | `PUT` | `/api/v1/invoices/{invoice_id}/line-items` | Pemilik / Admin (`JWT`) | Perbarui rincian item tagihan & sinkronkan `invoices.amount` (hanya saat `BELUM_BAYAR`/`DITOLAK`) |
 
 **Catatan BFF (`Landing Page/app/api/bff/[...path]/route.ts`):** Prefix `api/v1/owner` dan `api/v1/invoices` sudah terdaftar pada `PRIVATE_PREFIXES`, sedangkan `api/v1/kost/{kost_id}/fees` dan `api/v1/utilities/calculator` tetap terbuka untuk pengunjung publik di `/kost/[slug]`.
+
+**Titik Akses UI Web & Android:**
+- **Pencari (Web):** Sidebar Portal Pencari (`/app/kalkulator`) dengan mode *Berdasarkan Kost Nyata* & *Simulasi Mandiri*, widget di `/kost/[slug]` & `/app/kost/[slug]`, serta modal rincian tagihan di `/app/profil`.
+- **Pencari (Android):** Menu Profil (`ProfileFragment` -> `LivingCostCalculatorActivity`), kartu utilitas & kalkulator di `DetailKostActivity`, serta dialog rincian tagihan di `MyKostActivity` & `BookingListActivity`.
+- **Pemilik (Web & Android):** Pengelolaan komponen biaya di `/pemilik/properti/[id]` & `OwnerUtilityFeesActivity` (menu Profil Pemilik), serta editor rincian item tagihan (dengan 1-klik *Muat dari Komponen Biaya Kost*) di `/pemilik/pemesanan` & `BookingListActivity`.
