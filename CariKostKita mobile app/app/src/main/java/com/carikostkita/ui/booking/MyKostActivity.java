@@ -165,14 +165,69 @@ public class MyKostActivity extends AppCompatActivity {
         for (JsonElement el : arr) {
             if (!el.isJsonObject()) continue;
             JsonObject inv = el.getAsJsonObject();
+            long invId = inv.has("id") && !inv.get("id").isJsonNull() ? inv.get("id").getAsLong() : -1L;
             String invNo = getStr(inv, "invoice_number", "-");
             String status = getStr(inv, "status", "BELUM_BAYAR");
             double amt = inv.has("amount") && !inv.get("amount").isJsonNull() ? inv.get("amount").getAsDouble() : 0;
             String due = getStr(inv, "due_date", "-");
-            containerInvoices.addView(makeSimpleCard(
+            View card = makeSimpleCard(
                     invNo + " • " + status,
-                    FormatUtil.formatRupiah(Math.round(amt)) + " • Jatuh tempo: " + due));
+                    FormatUtil.formatRupiah(Math.round(amt)) + " • Jatuh tempo: " + due + "\nKetuk untuk lihat rincian utilitas");
+            if (invId > 0) {
+                card.setOnClickListener(v -> showInvoiceLineItemsDialog(invId, invNo, amt));
+            }
+            containerInvoices.addView(card);
         }
+    }
+
+    /** Fitur E (Iqbal): Tampilkan rincian item utilitas tagihan (aman untuk invoice v1). */
+    private void showInvoiceLineItemsDialog(long invoiceId, String invoiceNumber, double fallbackAmount) {
+        SupabaseClient.getInstance()
+                .createUtilityService()
+                .getInvoiceLineItems(invoiceId)
+                .enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (isFinishing()) return;
+                        if (!response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(MyKostActivity.this, "Gagal memuat rincian tagihan.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        JsonObject body = response.body();
+                        JsonArray items = body.has("data") && body.get("data").isJsonArray()
+                                ? body.getAsJsonArray("data") : null;
+                        StringBuilder sb = new StringBuilder();
+                        if (items == null || items.size() == 0) {
+                            sb.append("Tagihan paket standar (belum dipecah per komponen utilitas).\n\nTotal Tagihan: ")
+                                    .append(FormatUtil.formatRupiah(Math.round(fallbackAmount)));
+                        } else {
+                            for (JsonElement el : items) {
+                                if (!el.isJsonObject()) continue;
+                                JsonObject item = el.getAsJsonObject();
+                                String desc = getStr(item, "description", "Komponen");
+                                double itemAmt = item.has("amount") && !item.get("amount").isJsonNull()
+                                        ? item.get("amount").getAsDouble() : 0;
+                                sb.append("• ").append(desc).append(": ")
+                                        .append(FormatUtil.formatRupiah(Math.round(itemAmt))).append("\n");
+                            }
+                            double total = body.has("invoice_amount") && !body.get("invoice_amount").isJsonNull()
+                                    ? body.get("invoice_amount").getAsDouble() : fallbackAmount;
+                            sb.append("\nTotal Tagihan: ").append(FormatUtil.formatRupiah(Math.round(total)));
+                        }
+                        new MaterialAlertDialogBuilder(MyKostActivity.this)
+                                .setTitle("Rincian " + invoiceNumber)
+                                .setMessage(sb.toString().trim())
+                                .setPositiveButton("Tutup", null)
+                                .show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        if (!isFinishing()) {
+                            Toast.makeText(MyKostActivity.this, "Gagal memuat rincian tagihan.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
     }
 
     private void renderTickets(JsonArray arr) {

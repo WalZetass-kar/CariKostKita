@@ -72,7 +72,9 @@ public class MapSearchActivity extends AppCompatActivity implements MapKostSheet
     private EditText etSearch;
     private ImageButton btnClearSearch;
     private ImageButton btnFilterDialog;
-    private TextView chipAll, chipPutra, chipPutri, chipCampur, chipUnder1m, chipDistance5km;
+    private TextView chipAll, chipPutra, chipPutri, chipCampur, chipUnder1m, chipDistance5km, chipTmpStops;
+    private boolean showTmpStops = false;
+    private final List<com.google.gson.JsonObject> tmpStopLandmarks = new ArrayList<>();
 
     // Floating Preview Card
     private View cardPreview;
@@ -168,6 +170,7 @@ public class MapSearchActivity extends AppCompatActivity implements MapKostSheet
         chipCampur = findViewById(R.id.chip_map_campur);
         chipUnder1m = findViewById(R.id.chip_map_under_1m);
         chipDistance5km = findViewById(R.id.chip_map_distance_5km);
+        chipTmpStops = findViewById(R.id.chip_map_tmp_stops);
 
         cardPreview = findViewById(R.id.card_map_preview);
         ivPreviewThumb = findViewById(R.id.iv_preview_thumb);
@@ -394,6 +397,18 @@ public class MapSearchActivity extends AppCompatActivity implements MapKostSheet
             updateQuickChipStyles();
             applyAllFilters();
         });
+
+        if (chipTmpStops != null) {
+            chipTmpStops.setOnClickListener(v -> {
+                showTmpStops = !showTmpStops;
+                updateQuickChipStyles();
+                if (showTmpStops && tmpStopLandmarks.isEmpty()) {
+                    loadTmpStopsOverlay();
+                } else {
+                    applyAllFilters();
+                }
+            });
+        }
     }
 
     private void updateQuickChipStyles() {
@@ -420,6 +435,46 @@ public class MapSearchActivity extends AppCompatActivity implements MapKostSheet
 
         chipDistance5km.setBackgroundResource(filterMaxDistanceKm == 5.0 ? activeBg : inactiveBg);
         chipDistance5km.setTextColor(filterMaxDistanceKm == 5.0 ? activeColor : inactiveColor);
+
+        if (chipTmpStops != null) {
+            chipTmpStops.setBackgroundResource(showTmpStops ? activeBg : inactiveBg);
+            chipTmpStops.setTextColor(showTmpStops ? activeColor : inactiveColor);
+        }
+    }
+
+    /** Fitur J (Iqbal): Muat daftar Halte Trans Metro Pekanbaru untuk layer peta OSMDroid. */
+    private void loadTmpStopsOverlay() {
+        com.carikostkita.data.remote.SupabaseClient.getInstance()
+                .createLandmarkService()
+                .listPublicLandmarks("HALTE_TMP", null, null, 50)
+                .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing() || !response.isSuccessful() || response.body() == null) {
+                            Toast.makeText(MapSearchActivity.this, "Gagal memuat data Halte Trans Metro.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        com.google.gson.JsonArray arr = response.body().has("data") && response.body().get("data").isJsonArray()
+                                ? response.body().getAsJsonArray("data") : null;
+                        tmpStopLandmarks.clear();
+                        if (arr != null) {
+                            for (com.google.gson.JsonElement el : arr) {
+                                if (el.isJsonObject()) tmpStopLandmarks.add(el.getAsJsonObject());
+                            }
+                        }
+                        applyAllFilters();
+                        Toast.makeText(MapSearchActivity.this, "Menampilkan " + tmpStopLandmarks.size() + " Halte Trans Metro Pekanbaru", Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        if (!isFinishing()) {
+                            Toast.makeText(MapSearchActivity.this, "Gagal memuat data Halte Trans Metro.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
     }
 
     private void expandSearchArea() {
@@ -648,6 +703,26 @@ public class MapSearchActivity extends AppCompatActivity implements MapKostSheet
                 });
 
                 mapView.getOverlays().add(marker);
+            }
+        }
+
+        // Fitur J (Iqbal): Overlay marker Halte Trans Metro Pekanbaru saat toggle aktif
+        if (showTmpStops && !tmpStopLandmarks.isEmpty()) {
+            Drawable tmpIcon = ContextCompat.getDrawable(this, R.drawable.ic_location_pin);
+            for (com.google.gson.JsonObject lm : tmpStopLandmarks) {
+                if (!lm.has("latitude") || !lm.has("longitude")) continue;
+                double lat = lm.get("latitude").getAsDouble();
+                double lng = lm.get("longitude").getAsDouble();
+                String name = lm.has("name") && !lm.get("name").isJsonNull() ? lm.get("name").getAsString() : "Halte TMP";
+                String corridor = lm.has("corridor_info") && !lm.get("corridor_info").isJsonNull()
+                        ? lm.get("corridor_info").getAsString() : "Trans Metro Pekanbaru";
+                Marker lmMarker = new Marker(mapView);
+                lmMarker.setPosition(new GeoPoint(lat, lng));
+                lmMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+                if (tmpIcon != null) lmMarker.setIcon(tmpIcon);
+                lmMarker.setTitle(name);
+                lmMarker.setSnippet(corridor);
+                mapView.getOverlays().add(lmMarker);
             }
         }
 

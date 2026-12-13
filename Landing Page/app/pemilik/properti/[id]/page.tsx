@@ -7,6 +7,7 @@ import { ArrowLeft, BedDouble } from 'lucide-react';
 import type { KostItem } from '@/lib/types';
 import { bffFetch } from '@/lib/bff-client';
 import { OwnerPropertyForm } from '@/components/owner/OwnerPropertyForm';
+import { OwnerFeeComponentsPanel } from '@/components/owner/OwnerFeeComponentsPanel';
 import { ListRowSkeleton, StatusBadge } from '@/components/ui/Primitives';
 
 export default function PemilikEditPropertiPage() {
@@ -71,6 +72,7 @@ export default function PemilikEditPropertiPage() {
         </Link>
       </div>
       <OwnerPropertyForm initialKost={kost} />
+      <OwnerFeeComponentsPanel kostId={kost.id} />
     </div>
   );
 }

@@ -351,6 +351,8 @@ public class DetailKostActivity extends AppCompatActivity {
         if (btnActionWhatsApp != null) btnActionWhatsApp.setVisibility(hasWhatsapp ? View.VISIBLE : View.GONE);
         loadOwnerCard(kost.getOwnerId());
         renderBiayaAturan(kost);
+        loadUtilityFeesAndCalculator(kost);
+        loadEnvironmentLandmarks(kost);
         loadPublicRooms(kost);
         renderRating(kost);
         setupSurvey(kost);
@@ -651,6 +653,274 @@ public class DetailKostActivity extends AppCompatActivity {
             cg.addView(chip);
         }
         section.setVisibility(text.isEmpty() && kost.getAturan().isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Fitur E (Iqbal): Muat transparansi komponen utilitas & sediakan Kalkulator Biaya Hidup Kost. */
+    private void loadUtilityFeesAndCalculator(Kost kost) {
+        View card = findViewById(R.id.card_detail_living_cost);
+        TextView tvFees = findViewById(R.id.tv_detail_fee_components);
+        TextView tvResult = findViewById(R.id.tv_detail_living_cost_result);
+        com.google.android.material.button.MaterialButton btnCalc = findViewById(R.id.btn_detail_open_calculator);
+        if (card == null || kost == null || kost.getId() == null) return;
+
+        long kostIdNum;
+        try {
+            kostIdNum = Long.parseLong(kost.getId());
+        } catch (NumberFormatException e) {
+            return;
+        }
+
+        card.setVisibility(View.VISIBLE);
+        if (tvFees != null) {
+            tvFees.setText("Memuat komponen utilitas kost...");
+        }
+        if (btnCalc != null) {
+            btnCalc.setOnClickListener(v -> showLivingCostCalculatorDialog(kostIdNum, tvResult));
+        }
+
+        com.carikostkita.data.remote.SupabaseClient.getInstance()
+                .createUtilityService()
+                .listPublicKostFees(kostIdNum)
+                .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing() || tvFees == null) return;
+                        if (!response.isSuccessful() || response.body() == null) {
+                            tvFees.setText("Komponen utilitas terpisah belum diatur pemilik. Anda tetap dapat menghitung estimasi biaya hidup bulanan.");
+                            return;
+                        }
+                        com.google.gson.JsonArray arr = response.body().has("data") && response.body().get("data").isJsonArray()
+                                ? response.body().getAsJsonArray("data") : null;
+                        if (arr == null || arr.size() == 0) {
+                            tvFees.setText("Komponen utilitas terpisah belum diatur pemilik. Gunakan tombol di bawah untuk simulasi total biaya hidup.");
+                            return;
+                        }
+                        StringBuilder sb = new StringBuilder();
+                        for (com.google.gson.JsonElement el : arr) {
+                            if (!el.isJsonObject()) continue;
+                            com.google.gson.JsonObject f = el.getAsJsonObject();
+                            String fname = f.has("name") && !f.get("name").isJsonNull() ? f.get("name").getAsString() : "Biaya";
+                            String btype = f.has("billing_type") && !f.get("billing_type").isJsonNull() ? f.get("billing_type").getAsString() : "FIXED_MONTHLY";
+                            double amt = f.has("amount") && !f.get("amount").isJsonNull() ? f.get("amount").getAsDouble() : 0;
+                            sb.append("• ").append(fname).append(": ");
+                            if ("INCLUDED".equalsIgnoreCase(btype)) {
+                                sb.append("Termasuk sewa");
+                            } else {
+                                sb.append(com.carikostkita.util.FormatUtil.formatRupiah(Math.round(amt)));
+                            }
+                            sb.append("\n");
+                        }
+                        tvFees.setText(sb.toString().trim());
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        if (isFinishing() || tvFees == null) return;
+                        tvFees.setText("Gunakan kalkulator di bawah untuk mensimulasikan estimasi biaya hidup bulanan.");
+                    }
+                });
+    }
+
+    private void showLivingCostCalculatorDialog(long kostIdNum, TextView tvResult) {
+        final String[] campuses = {"UNRI", "UIN", "UIR", "PCR", "UMRI", "UNILAK", "LP3I", "SUDIRMAN"};
+        final String[] modes = {"TRANS_METRO", "MOTOR", "OJOL", "JALAN_KAKI"};
+        final String[] modeLabels = {"Trans Metro Pekanbaru (Rp4rb/trip)", "Motor Pribadi (BBM)", "Ojek Online", "Jalan Kaki (Rp0)"};
+
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+        form.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = (int) (18 * d);
+        form.setPadding(pad, (int) (8 * d), pad, 0);
+
+        android.widget.Spinner spCampus = new android.widget.Spinner(this);
+        spCampus.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, campuses));
+
+        android.widget.Spinner spMode = new android.widget.Spinner(this);
+        spMode.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modeLabels));
+
+        android.widget.EditText etDays = new android.widget.EditText(this);
+        etDays.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etDays.setHint("Hari kuliah/kerja per bulan (default 22)");
+        etDays.setText("22");
+
+        android.widget.EditText etExtra = new android.widget.EditText(this);
+        etExtra.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etExtra.setHint("Estimasi makan & harian / bulan (Rp)");
+        etExtra.setText("600000");
+
+        form.addView(spCampus);
+        form.addView(spMode);
+        form.addView(etDays);
+        form.addView(etExtra);
+
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Kalkulator Biaya Hidup Kost")
+                .setView(form)
+                .setPositiveButton("Hitung", (dlg, which) -> {
+                    String campus = campuses[Math.max(0, spCampus.getSelectedItemPosition())];
+                    String mode = modes[Math.max(0, spMode.getSelectedItemPosition())];
+                    int days = 22;
+                    double extra = 0;
+                    try {
+                        days = Math.min(31, Math.max(0, Integer.parseInt(etDays.getText().toString().trim())));
+                    } catch (NumberFormatException ignored) {}
+                    try {
+                        extra = Math.max(0, Double.parseDouble(etExtra.getText().toString().trim()));
+                    } catch (NumberFormatException ignored) {}
+
+                    com.carikostkita.data.remote.dto.LivingCostCalculatorRequest req =
+                            new com.carikostkita.data.remote.dto.LivingCostCalculatorRequest(kostIdNum, campus, mode, days, extra);
+                    com.carikostkita.data.remote.SupabaseClient.getInstance()
+                            .createUtilityService()
+                            .calculateLivingCost(req)
+                            .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                                @Override
+                                public void onResponse(
+                                        retrofit2.Call<com.google.gson.JsonObject> call,
+                                        retrofit2.Response<com.google.gson.JsonObject> response) {
+                                    if (isFinishing() || !response.isSuccessful() || response.body() == null) {
+                                        Toast.makeText(DetailKostActivity.this, "Gagal menghitung estimasi biaya.", Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    com.google.gson.JsonObject data = response.body().has("data") && response.body().get("data").isJsonObject()
+                                            ? response.body().getAsJsonObject("data") : null;
+                                    if (data == null || tvResult == null) return;
+                                    long rent = Math.round(data.has("base_rent") && !data.get("base_rent").isJsonNull() ? data.get("base_rent").getAsDouble() : 0);
+                                    long util = Math.round(
+                                            (data.has("mandatory_fees_total") && !data.get("mandatory_fees_total").isJsonNull() ? data.get("mandatory_fees_total").getAsDouble() : 0)
+                                            + (data.has("optional_fees_total") && !data.get("optional_fees_total").isJsonNull() ? data.get("optional_fees_total").getAsDouble() : 0)
+                                    );
+                                    long trans = Math.round(data.has("estimated_transport_monthly") && !data.get("estimated_transport_monthly").isJsonNull() ? data.get("estimated_transport_monthly").getAsDouble() : 0);
+                                    long total = Math.round(data.has("total_monthly_living_cost") && !data.get("total_monthly_living_cost").isJsonNull() ? data.get("total_monthly_living_cost").getAsDouble() : 0);
+                                    String distText = data.has("campus_distance_km") && !data.get("campus_distance_km").isJsonNull()
+                                            ? " (" + String.format(java.util.Locale.US, "%.1f km", data.get("campus_distance_km").getAsDouble()) + ")"
+                                            : "";
+                                    String summary = "Estimasi Total / Bulan: " + com.carikostkita.util.FormatUtil.formatRupiah(total)
+                                            + "\n• Sewa: " + com.carikostkita.util.FormatUtil.formatRupiah(rent)
+                                            + " | Utilitas: " + com.carikostkita.util.FormatUtil.formatRupiah(util)
+                                            + "\n• Ongkos ke " + campus + distText + ": " + com.carikostkita.util.FormatUtil.formatRupiah(trans);
+                                    tvResult.setText(summary);
+                                    tvResult.setVisibility(View.VISIBLE);
+                                }
+
+                                @Override
+                                public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                                    if (!isFinishing()) {
+                                        Toast.makeText(DetailKostActivity.this, "Koneksi ke kalkulator bermasalah.", Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+                            });
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    /** Fitur J (Iqbal): Muat indikator lingkungan, Halte Trans Metro Pekanbaru & fasilitas sekitar. */
+    private void loadEnvironmentLandmarks(Kost kost) {
+        View card = findViewById(R.id.card_detail_environment);
+        TextView tvScore = findViewById(R.id.tv_detail_env_score);
+        TextView tvBadges = findViewById(R.id.tv_detail_env_badges);
+        TextView tvTmp = findViewById(R.id.tv_detail_env_tmp);
+        TextView tvNearby = findViewById(R.id.tv_detail_env_nearby);
+        if (card == null || kost == null || kost.getId() == null) return;
+
+        long kostIdNum;
+        try {
+            kostIdNum = Long.parseLong(kost.getId());
+        } catch (NumberFormatException e) {
+            return;
+        }
+
+        com.carikostkita.data.remote.SupabaseClient.getInstance()
+                .createLandmarkService()
+                .getKostLandmarks(kostIdNum, 6.0, null, 15)
+                .enqueue(new retrofit2.Callback<com.google.gson.JsonObject>() {
+                    @Override
+                    public void onResponse(
+                            retrofit2.Call<com.google.gson.JsonObject> call,
+                            retrofit2.Response<com.google.gson.JsonObject> response) {
+                        if (isFinishing() || !response.isSuccessful() || response.body() == null) return;
+                        com.google.gson.JsonObject data = response.body().has("data") && response.body().get("data").isJsonObject()
+                                ? response.body().getAsJsonObject("data") : null;
+                        if (data == null) return;
+                        boolean coordsOk = data.has("coordinates_available") && data.get("coordinates_available").getAsBoolean();
+                        if (!coordsOk) return;
+
+                        card.setVisibility(View.VISIBLE);
+                        int score = data.has("environment_score") && !data.get("environment_score").isJsonNull()
+                                ? data.get("environment_score").getAsInt() : 0;
+                        String envLabel = data.has("environment_label") && !data.get("environment_label").isJsonNull()
+                                ? data.get("environment_label").getAsString() : "Terpetakan";
+                        if (tvScore != null) {
+                            tvScore.setText("Skor Lingkungan: " + score + "/100 • " + envLabel);
+                        }
+
+                        if (tvBadges != null && data.has("badges") && data.get("badges").isJsonArray()) {
+                            com.google.gson.JsonArray badges = data.getAsJsonArray("badges");
+                            if (badges.size() > 0) {
+                                StringBuilder sb = new StringBuilder();
+                                for (com.google.gson.JsonElement el : badges) {
+                                    if (!el.isJsonObject()) continue;
+                                    com.google.gson.JsonObject b = el.getAsJsonObject();
+                                    String label = b.has("label") ? b.get("label").getAsString() : "";
+                                    if (!label.isEmpty()) sb.append("✓ ").append(label).append("\n");
+                                }
+                                tvBadges.setText(sb.toString().trim());
+                                tvBadges.setVisibility(View.VISIBLE);
+                            }
+                        }
+
+                        if (tvTmp != null && data.has("nearest_tmp_stops") && data.get("nearest_tmp_stops").isJsonArray()) {
+                            com.google.gson.JsonArray stops = data.getAsJsonArray("nearest_tmp_stops");
+                            if (stops.size() > 0) {
+                                StringBuilder sb = new StringBuilder("Halte Trans Metro Terdekat:\n");
+                                for (com.google.gson.JsonElement el : stops) {
+                                    if (!el.isJsonObject()) continue;
+                                    com.google.gson.JsonObject s = el.getAsJsonObject();
+                                    String name = s.has("name") ? s.get("name").getAsString() : "Halte TMP";
+                                    double dist = s.has("distance_km") ? s.get("distance_km").getAsDouble() : 0;
+                                    int walk = s.has("walking_minutes") ? s.get("walking_minutes").getAsInt() : 0;
+                                    sb.append("• ").append(name)
+                                            .append(" (").append(String.format(java.util.Locale.US, "%.1f km", dist))
+                                            .append(", ~").append(walk).append(" mnt jalan kaki)\n");
+                                }
+                                tvTmp.setText(sb.toString().trim());
+                                tvTmp.setVisibility(View.VISIBLE);
+                            }
+                        }
+
+                        if (tvNearby != null && data.has("nearby_landmarks") && data.get("nearby_landmarks").isJsonArray()) {
+                            com.google.gson.JsonArray items = data.getAsJsonArray("nearby_landmarks");
+                            if (items.size() > 0) {
+                                StringBuilder sb = new StringBuilder("Fasilitas Sekitar:\n");
+                                int shown = 0;
+                                for (com.google.gson.JsonElement el : items) {
+                                    if (shown >= 5) break;
+                                    if (!el.isJsonObject()) continue;
+                                    com.google.gson.JsonObject lm = el.getAsJsonObject();
+                                    String cat = lm.has("category") ? lm.get("category").getAsString() : "";
+                                    if ("HALTE_TMP".equalsIgnoreCase(cat)) continue;
+                                    String name = lm.has("name") ? lm.get("name").getAsString() : "";
+                                    double dist = lm.has("distance_km") ? lm.get("distance_km").getAsDouble() : 0;
+                                    sb.append("• ").append(name).append(" (")
+                                            .append(String.format(java.util.Locale.US, "%.1f km", dist)).append(")\n");
+                                    shown++;
+                                }
+                                if (shown > 0) {
+                                    tvNearby.setText(sb.toString().trim());
+                                    tvNearby.setVisibility(View.VISIBLE);
+                                }
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<com.google.gson.JsonObject> call, Throwable t) {
+                        // Fail silently without disturbing v1 detail page
+                    }
+                });
     }
 
     private void loadPublicRooms(Kost kost) {

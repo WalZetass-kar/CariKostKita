@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,7 +23,7 @@ import {
   AlertCircle,
   BellRing,
 } from 'lucide-react';
-import type { KostItem, KostOwnerSummary, KostRoom, ReviewItem, SurveySlotItem } from '@/lib/types';
+import type { KostItem, KostOwnerSummary, KostRoom, NearbyLandmarkItem, ReviewItem, SurveySlotItem } from '@/lib/types';
 import {
   extractFacilityList,
   extractKostImages,
@@ -34,6 +34,8 @@ import {
 import { useAuth, useToast } from '@/components/providers/AppProviders';
 import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { KostMap } from '@/components/map/KostMap';
+import { LivingCostCalculator } from '@/components/kost/LivingCostCalculator';
+import { EnvironmentLandmarksPanel } from '@/components/kost/EnvironmentLandmarksPanel';
 import { HeartBurst } from '@/components/kost/HeartBurst';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/Primitives';
@@ -165,6 +167,10 @@ export function KostDetailView({
   const [reportDesc, setReportDesc] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
   const [authPromptAction, setAuthPromptAction] = useState<string | null>(null);
+  const [nearbyLandmarks, setNearbyLandmarks] = useState<NearbyLandmarkItem[]>([]);
+  const handleLandmarksLoaded = useCallback((items: NearbyLandmarkItem[]) => {
+    setNearbyLandmarks(items);
+  }, []);
 
   const displayName = kost.name || kost.nama_kost || 'Kost';
   const facilities = extractFacilityList(kost.facilities || kost.fasilitas);
@@ -764,10 +770,25 @@ export function KostDetailView({
                   autoFitBounds
                   singleLocationMode
                   detailBasePath={portalMode ? '/app/kost' : '/kost'}
+                  landmarks={nearbyLandmarks.slice(0, 12).map((lm) => ({
+                    id: lm.landmark_id,
+                    name: lm.name,
+                    category: lm.category,
+                    corridor_info: lm.corridor_info,
+                    latitude: lm.latitude,
+                    longitude: lm.longitude,
+                    distance_km: lm.distance_km,
+                  }))}
                 />
               </section>
             );
           })()}
+
+          {/* Feature J: Indikator Lingkungan, Halte Trans Metro Pekanbaru & Fasilitas Sekitar */}
+          <EnvironmentLandmarksPanel kostId={kost.id} onLandmarksLoaded={handleLandmarksLoaded} />
+
+          {/* Feature E: Rincian Utilitas & Kalkulator Biaya Hidup Kost */}
+          <LivingCostCalculator kost={kost} rooms={rooms} selectedRoomId={selectedRoomId} />
 
           {/* Reviews */}
           <section className="rounded-2xl border border-[#E8E0D5] bg-white p-6 space-y-5">

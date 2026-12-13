@@ -70,6 +70,16 @@ function getPinIcon(active: boolean): L.DivIcon {
   return cachedDefaultPinIcon;
 }
 
+export interface MapLandmarkPin {
+  id: number;
+  name: string;
+  category: string;
+  corridor_info?: string | null;
+  latitude: number;
+  longitude: number;
+  distance_km?: number;
+}
+
 export interface LeafletCatalogMapProps {
   kosts: KostItem[];
   heightClass?: string;
@@ -81,6 +91,7 @@ export interface LeafletCatalogMapProps {
   totalAllCount?: number;
   detailBasePath?: string;
   singleLocationMode?: boolean;
+  landmarks?: MapLandmarkPin[];
 }
 
 export function LeafletCatalogMap({
@@ -94,10 +105,12 @@ export function LeafletCatalogMap({
   totalAllCount,
   detailBasePath = '/kost',
   singleLocationMode = false,
+  landmarks = [],
 }: LeafletCatalogMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const pinLayerRef = useRef<L.LayerGroup | null>(null);
+  const landmarkLayerRef = useRef<L.LayerGroup | null>(null);
   const markersByIdRef = useRef<Map<number, L.Marker>>(new Map());
   const programmaticMoveRef = useRef(false);
   const programmaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,8 +261,10 @@ export function LeafletCatalogMap({
     }).addTo(map);
 
     const layer = L.layerGroup().addTo(map);
+    const lmLayer = L.layerGroup().addTo(map);
     mapRef.current = map;
     pinLayerRef.current = layer;
+    landmarkLayerRef.current = lmLayer;
 
     const handleMoveOrZoom = () => {
       syncViewportPins.current();
@@ -277,6 +292,7 @@ export function LeafletCatalogMap({
       map.remove();
       mapRef.current = null;
       pinLayerRef.current = null;
+      landmarkLayerRef.current = null;
       markersByIdRef.current.clear();
     };
   }, []);
@@ -322,6 +338,53 @@ export function LeafletCatalogMap({
     }
     syncViewportPins.current();
   }, [activeId, activeKost]);
+
+  // Feature J: render optional Pekanbaru landmark & Trans Metro Pekanbaru stop overlays
+  useEffect(() => {
+    const lmLayer = landmarkLayerRef.current;
+    if (!lmLayer) return;
+    lmLayer.clearLayers();
+    if (!landmarks || landmarks.length === 0) return;
+
+    const escapeHtml = (raw: string) =>
+      raw
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    for (const lm of landmarks) {
+      const lat = Number(lm.latitude);
+      const lng = Number(lm.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+
+      const isTmp = lm.category === 'HALTE_TMP';
+      const fill = isTmp ? '#0F766E' : lm.category === 'KAMPUS' ? '#B45309' : '#1D4ED8';
+      const badgeText = isTmp ? 'TMP' : lm.category === 'KAMPUS' ? 'K' : 'F';
+      const icon = L.divIcon({
+        className: 'ckk-landmark-pin',
+        html: `<div style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:${fill};color:#FFFFFF;font-size:9px;font-weight:800;border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.28);">${badgeText}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+
+      const marker = L.marker([lat, lng], {
+        icon,
+        zIndexOffset: isTmp ? 500 : 250,
+        title: lm.name,
+      });
+
+      const lines = [`<strong>${escapeHtml(lm.name)}</strong>`];
+      if (lm.corridor_info) {
+        lines.push(`<div style="font-size:11px;color:#0F766E;margin-top:2px;">${escapeHtml(lm.corridor_info)}</div>`);
+      }
+      if (lm.distance_km !== undefined && Number.isFinite(lm.distance_km)) {
+        lines.push(`<div style="font-size:11px;color:#5C4E4B;margin-top:2px;">Jarak: ${escapeHtml(formatDistanceLabel(lm.distance_km))}</div>`);
+      }
+      marker.bindPopup(lines.join(''));
+      marker.addTo(lmLayer);
+    }
+  }, [landmarks]);
 
   const handleSearchThisArea = () => {
     const map = mapRef.current;

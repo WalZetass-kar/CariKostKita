@@ -292,3 +292,160 @@ export interface RoommatePost {
   is_available?: boolean;
   created_at?: string | null;
 }
+
+// Feature E (Iqbal): Utility Fee Components, Invoice Line Items & Living Cost Calculator
+export type FeeCategory =
+  | 'LISTRIK'
+  | 'AIR'
+  | 'WIFI'
+  | 'KEBERSIHAN'
+  | 'PARKIR'
+  | 'KEAMANAN'
+  | 'LAINNYA';
+
+export type FeeBillingType = 'FIXED_MONTHLY' | 'INCLUDED' | 'USAGE_ESTIMATE' | 'ONE_TIME';
+
+export interface KostFeeComponent {
+  id: number;
+  kost_id: number;
+  name: string;
+  category: FeeCategory;
+  billing_type: FeeBillingType;
+  amount: number;
+  unit_label?: string | null;
+  is_mandatory: boolean;
+  is_active: boolean;
+  notes?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface KostFeeSummary {
+  total_components: number;
+  included_count: number;
+  mandatory_monthly_total: number;
+  optional_monthly_total: number;
+  one_time_total: number;
+}
+
+export type InvoiceLineItemType = 'BASE_RENT' | 'DEPOSIT' | 'UTILITY' | 'DISCOUNT' | 'OTHER';
+
+export interface InvoiceLineItem {
+  id?: number;
+  invoice_id?: number;
+  fee_component_id?: number | null;
+  item_type: InvoiceLineItemType;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+  notes?: string | null;
+}
+
+export interface InvoiceLineItemsResponse {
+  invoice_id: number;
+  invoice_number?: string | null;
+  invoice_status?: string | null;
+  is_legacy_invoice: boolean;
+  subtotal: number;
+  voucher_code?: string | null;
+  discount_amount: number;
+  invoice_amount: number;
+  data: InvoiceLineItem[];
+}
+
+export type TransportMode = 'JALAN_KAKI' | 'MOTOR' | 'OJOL' | 'TRANS_METRO';
+
+export interface LivingCostBreakdownItem {
+  key: string;
+  label: string;
+  category: string;
+  billing_type: string;
+  amount: number;
+  note?: string;
+}
+
+export interface LivingCostCalculation {
+  kost_id: number;
+  kost_name?: string | null;
+  room_id?: number | null;
+  base_rent: number;
+  mandatory_fees_total: number;
+  optional_fees_total: number;
+  one_time_fees_total: number;
+  campus_code?: string | null;
+  campus_name?: string | null;
+  campus_distance_km?: number | null;
+  transport_mode: TransportMode;
+  commute_days_per_month: number;
+  estimated_transport_monthly: number;
+  extra_monthly_budget: number;
+  total_monthly_living_cost: number;
+  first_month_total_estimate: number;
+  breakdown: LivingCostBreakdownItem[];
+}
+
+// Feature J (Iqbal): Environment Indicators, Trans Metro Pekanbaru Stops & Nearby Landmarks
+export type LandmarkCategory =
+  | 'HALTE_TMP'
+  | 'KAMPUS'
+  | 'KESEHATAN'
+  | 'MINIMARKET'
+  | 'IBADAH'
+  | 'LAUNDRY'
+  | 'KULINER'
+  | 'FASILITAS_UMUM';
+
+export interface AreaLandmarkItem {
+  id: number;
+  code: string;
+  name: string;
+  category: LandmarkCategory;
+  corridor_info?: string | null;
+  address?: string | null;
+  district?: string | null;
+  city?: string | null;
+  latitude: number;
+  longitude: number;
+  is_active?: boolean;
+}
+
+export interface NearbyLandmarkItem {
+  landmark_id: number;
+  code?: string | null;
+  name: string;
+  category: LandmarkCategory;
+  corridor_info?: string | null;
+  address?: string | null;
+  district?: string | null;
+  city?: string | null;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+  walking_minutes: number;
+  driving_minutes: number;
+}
+
+export interface EnvironmentBadgeItem {
+  key: string;
+  label: string;
+  tone: string;
+  detail: string;
+}
+
+export interface KostEnvironmentData {
+  kost_id: number;
+  kost_name?: string | null;
+  coordinates_available: boolean;
+  radius_km: number;
+  environment_score: number;
+  environment_label: string;
+  badges: EnvironmentBadgeItem[];
+  nearest_tmp_stops: NearbyLandmarkItem[];
+  nearby_landmarks: NearbyLandmarkItem[];
+  summary_by_category: Record<
+    string,
+    { count: number; nearest_name: string; nearest_distance_km: number }
+  >;
+  data_source: string;
+}

@@ -68,6 +68,8 @@ from app.recommendations import router as recommendations_router
 from app.vouchers import router as vouchers_router
 from app.owner_ledger import router as owner_ledger_router
 from app.contracts import router as contracts_router
+from app.utilities import router as utilities_router
+from app.landmarks import router as landmarks_router
 
 logger = logging.getLogger("carikostkita_api")
 def create_app() -> FastAPI:
@@ -160,6 +162,8 @@ def create_app() -> FastAPI:
         vouchers_router,
         owner_ledger_router,
         contracts_router,
+        utilities_router,
+        landmarks_router,
     ):
         application.include_router(r)
     _register_core_handlers(application)
