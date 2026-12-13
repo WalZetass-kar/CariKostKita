@@ -625,7 +625,7 @@ async def authorize_google(
     <div class="info">
       <strong>Catatan Pengaturan Google:</strong><br>
       Untuk mengaktifkan tombol Google Sign-In SDK, daftarkan SHA-1 aplikasi di Google Cloud Console:<br>
-      <code>bd:0e:a6:d8:98:d2:29:16:94:f7:d8:06:58:3d:73:43:11:38:54:a8</code>
+      <code>20:95:45:fe:0d:65:55:b0:08:c2:c4:93:9a:60:8d:e6:81:14:1b:df</code>
     </div>
   </div>
 </body>
