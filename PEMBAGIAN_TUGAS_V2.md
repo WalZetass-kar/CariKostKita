@@ -8,7 +8,7 @@ Dokumen ini menjadi panduan resmi tim untuk pengembangan **CariKostKita Versi 2.
 
 | Anggota | Jumlah | Kode & Judul Fitur v2.0 | Fokus Domain |
 |---|---:|---|---|
-| **Ihwal** | 3 | **A.** Pembayaran Tagihan Digital, Upload Bukti / Payment Sandbox & Kuitansi Otomatis<br>**B.** Kontrak Sewa Digital (*E-Contract*) & Pengingat Jatuh Tempo Sewa<br>**K.** Asisten Pencarian Kost Bahasa Natural & Ringkasan Pro-Kontra Ulasan | Transaksi Inti, Siklus Sewa & Asisten Pencarian |
+| **Ihwal** | 4 | **A.** Pembayaran Tagihan Digital, Upload Bukti / Payment Sandbox & Kuitansi Otomatis<br>**B.** Kontrak Sewa Digital (*E-Contract*) & Pengingat Jatuh Tempo Sewa<br>**K.** Asisten Pencarian Kost Bahasa Natural & Ringkasan Pro-Kontra Ulasan<br>**L.** Cerita Anak Kost (*Community Stories Feed*) di Beranda Pencari | Transaksi Inti, Siklus Sewa, Asisten Pencarian & Komunitas Pencari |
 | **Iqbal** | 2 | **E.** Rincian Tagihan Utilitas & Kalkulator Biaya Hidup Kost<br>**J.** Indikator Lingkungan, Rute Halte Trans Metro Pekanbaru & Fasilitas Sekitar | Transparansi Biaya & Kecerdasan Lokasi |
 | **Ezar** | 3 | **C.** Rekomendasi Kost Cerdas (*Weighted Scoring*), Bandingkan Kost & Waitlist Kamar Penuh<br>**H.** Mesin Promo, Voucher Masuk Kuliah & Diskon Sewa Tahunan<br>**I.** Pembukuan Keuangan Pemilik, Catatan Pengeluaran Perbaikan & Ekspor Laporan | Algoritma Pencocokan, Promo & Analitik Keuangan Pemilik |
 | **Galang** | 3 | **D.** Ulasan Penghuni Terverifikasi (*Verified Stay Review*) & Skor Kepercayaan Pemilik<br>**F.** Slot Jadwal Survei Anti-Bentrok & Tiket QR Check-In Lokasi<br>**G.** Grup Patungan Kontrakan & Skor Kecocokan Roommate | Kepercayaan (*Trust*), Survei Lokasi & Komunitas Roommate |
@@ -19,7 +19,7 @@ Dokumen ini menjadi panduan resmi tim untuk pengembangan **CariKostKita Versi 2.
 
 > **Wajib Sebelum Coding:** Setiap fitur harus lebih dulu dimodelkan pada dokumentasi **UML v2.0** (*Use Case Diagram, Activity Diagram, Sequence Diagram, Class Diagram,* dan *ERD v2.0*) agar terlihat peningkatan fungsional serta perubahan struktur database dibanding v1.0.
 
-### A. Bagian Ihwal (Fitur A, B, K)
+### A. Bagian Ihwal (Fitur A, B, K, L)
 1. **Fitur A — Pembayaran Tagihan Digital, Upload Bukti / Payment Sandbox & Kuitansi Otomatis**
    - **Integrasi v1:** Memperluas alur `app/bookings.py`, `app/my_kost.py`, `app/mailer.py`, dan tabel `public.bookings` serta `public.invoices` (yang saat ini sudah memiliki `payment_method`, `payment_proof_url`, `payment_note`, `paid_at`, `verified_by`, `verified_at`).
    - **Penambahan v2.0:** Pencatatan transaksi pembayaran terstruktur (tabel `public.payments`), pilihan metode transfer / simulasi sandbox VA/QRIS, verifikasi pemilik / callback sandbox → otomatis memperbarui `invoices.status`, mengurangi `kosts.kamar_tersedia`, mengaktifkan `tenants`, dan mengirim kuitansi digital + ringkasan tagihan ke email pengguna melalui `app/mailer.py`.
@@ -29,6 +29,9 @@ Dokumen ini menjadi panduan resmi tim untuk pengembangan **CariKostKita Versi 2.
 3. **Fitur K — Asisten Pencarian Kost Bahasa Natural & Ringkasan Pro-Kontra Ulasan**
    - **Integrasi v1:** Terhubung ke logika filter `app/kosts.py` (`list_public_kost`) dan halaman `/cari` di `Landing Page/`.
    - **Penambahan v2.0:** Endpoint parser kueri bahasa natural menjadi parameter pencarian terstruktur ke PostgreSQL nyata (harga, tipe putra/putri/campur, area kampus Pekanbaru, fasilitas), pengelompokan poin kelebihan/kekurangan dari `public.reviews` nyata, serta tabel opsional `public.assistant_search_logs`.
+4. **Fitur L — Cerita Anak Kost (*Community Stories Feed*) di Beranda Pencari**
+   - **Integrasi v1/v2:** Tampil tepat di bawah carousel horizontal **10 Kost Terdekat** pada Beranda Pencari Web (`/app`) & Android (`HomeFragment`), serta halaman penuh `/app/cerita` dan `StoryFeedActivity`.
+   - **Penambahan v2.0:** Modul `app/stories.py` + tabel additive `public.community_stories`, `public.community_story_likes`, `public.community_story_comments`, dan `public.community_story_reports` (postingan keseharian/info sekitar/tips kost, lampiran foto via `app/upload.py`, suka, komentar + notifikasi, hapus pemilik, dan laporan moderasi admin).
 
 ### B. Bagian Iqbal (Fitur E, J)
 1. **Fitur E — Rincian Tagihan Utilitas & Kalkulator Biaya Hidup Kost**

@@ -449,3 +449,36 @@ export interface KostEnvironmentData {
   >;
   data_source: string;
 }
+
+export type StoryCategory = 'SEHARI_HARI' | 'INFO_SEKITAR' | 'TIPS_KOST' | 'CURHAT';
+
+export interface CommunityStoryItem {
+  id: number;
+  user_id: number;
+  kost_id?: number | null;
+  kost_name?: string | null;
+  category: StoryCategory;
+  area_tag?: string | null;
+  content: string;
+  image_url?: string | null;
+  likes_count: number;
+  comments_count: number;
+  is_liked_by_me: boolean;
+  is_owner: boolean;
+  author_name: string;
+  author_avatar_url?: string | null;
+  author_role?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface StoryCommentItem {
+  id: number;
+  story_id: number;
+  user_id: number;
+  author_name: string;
+  author_avatar_url?: string | null;
+  is_owner: boolean;
+  content: string;
+  created_at: string;
+}

@@ -23,6 +23,7 @@ const PRIVATE_PREFIXES = [
   'api/v1/contracts',
   'api/v1/invoices',
   'api/v1/surveys',
+  'api/v1/stories',
   'api/v1/notifications',
   'api/v1/my-kost',
   'api/v1/reports',

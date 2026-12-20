@@ -31,11 +31,16 @@ public class KostAdapter extends RecyclerView.Adapter<KostAdapter.KostViewHolder
     private final OnKostClickListener listener;
     private double originLat = 0;
     private double originLng = 0;
+    private boolean horizontalMode = false;
 
     public KostAdapter(OnKostClickListener listener) {
         this.kostList = new ArrayList<>();
         this.listener = listener;
         setHasStableIds(true);
+    }
+
+    public void setHorizontalMode(boolean horizontalMode) {
+        this.horizontalMode = horizontalMode;
     }
 
     /** Titik acuan untuk menampilkan jarak di kartu; (0,0) menyembunyikan jarak. */
@@ -64,6 +69,16 @@ public class KostAdapter extends RecyclerView.Adapter<KostAdapter.KostViewHolder
     @Override
     public KostViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_kost_card, parent, false);
+        if (horizontalMode) {
+            float d = parent.getResources().getDisplayMetrics().density;
+            ViewGroup.LayoutParams rawLp = view.getLayoutParams();
+            if (rawLp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) rawLp;
+                lp.width = Math.round(284 * d);
+                lp.setMargins(Math.round(6 * d), lp.topMargin, Math.round(6 * d), lp.bottomMargin);
+                view.setLayoutParams(lp);
+            }
+        }
         return new KostViewHolder(view);
     }
 

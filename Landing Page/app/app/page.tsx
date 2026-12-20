@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Heart, MessageSquare, CalendarCheck, Bell, ArrowRight, MapPin, LocateFixed, Users, FileText } from 'lucide-react';
+import { Heart, MessageSquare, CalendarCheck, Bell, ArrowRight, MapPin, LocateFixed, Users, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/components/providers/AppProviders';
 import { SearchWidget } from '@/components/kost/SearchWidget';
 import { KostCard } from '@/components/kost/KostCard';
+import { StoryFeedSection } from '@/components/stories/StoryFeedSection';
 import { PortalWelcomeBanner } from '@/components/layout/PortalWelcomeBanner';
 import { CardSkeleton, StatCard, StatGridSkeleton } from '@/components/ui/Primitives';
 import { calculateHaversineKm } from '@/lib/slug';
@@ -28,6 +29,11 @@ export default function AppHomePage() {
   const [alertContracts, setAlertContracts] = useState<LeaseContractItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingStats, setLoadingStats] = useState(true);
+  const nearestScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollNearestBy = (delta: number) => {
+    nearestScrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  };
 
   const detectLocation = useCallback((silent = false) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -301,7 +307,7 @@ export default function AppHomePage() {
         </span>
       </Link>
 
-      {/* 10 Kost Terdekat dari Lokasi User */}
+      {/* 10 Kost Terdekat dari Lokasi User (Scroll Ke Samping) */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -310,11 +316,29 @@ export default function AppHomePage() {
             </h2>
             <p className="text-xs text-[#5C4E4B]">
               {userAnchor.isUserGps
-                ? 'Diurutkan langsung berdasarkan koordinat GPS perangkat Anda.'
-                : 'Menggunakan pusat Kota Pekanbaru. Aktifkan GPS untuk jarak akurat dari posisi Anda.'}
+                ? 'Geser ke samping untuk melihat urutan kost terdekat dari GPS Anda.'
+                : 'Geser ke samping untuk melihat kost terdekat dari pusat Kota Pekanbaru.'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => scrollNearestBy(-320)}
+                aria-label="Geser kost terdekat ke kiri"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D8CEBF] bg-white text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] transition"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollNearestBy(320)}
+                aria-label="Geser kost terdekat ke kanan"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D8CEBF] bg-white text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] transition"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => detectLocation(false)}
@@ -336,13 +360,17 @@ export default function AppHomePage() {
         {loading ? (
           <CardSkeleton count={4} />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div
+            ref={nearestScrollRef}
+            className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth"
+          >
             {nearestTenKosts.map(({ kost, distanceKm }) => (
               <KostCard
                 key={`near-${kost.id}`}
                 kost={kost}
                 distanceKm={distanceKm}
                 detailBasePath="/app/kost"
+                className="w-[272px] sm:w-[296px] shrink-0 snap-start"
                 initialFavorited={favoriteIds.has(kost.id)}
                 onFavoriteChanged={(id, fav) => {
                   setFavoriteIds((prev) => {
@@ -357,6 +385,9 @@ export default function AppHomePage() {
           </div>
         )}
       </section>
+
+      {/* Cerita Anak Kost (Postingan Komunitas tepat di bawah 10 Kost Terdekat) */}
+      <StoryFeedSection mode="home" />
 
       {/* Recommended */}
       <section className="space-y-4">

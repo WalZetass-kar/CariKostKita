@@ -37,6 +37,7 @@ import {
   Wallet,
   FileText,
   Calculator,
+  BookOpen,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { isAdminRole, isOwnerRole, normalizeMediaUrl } from '@/lib/slug';
@@ -245,6 +246,7 @@ export function PortalShell({
         { href: '/app/favorit', label: 'Favorit', icon: Heart },
         { href: '/app/waitlist', label: 'Waitlist Kamar', icon: Bell },
         { href: '/app/roommate', label: 'Cari Teman Sekamar', icon: Users },
+        { href: '/app/cerita', label: 'Cerita Anak Kost', icon: BookOpen },
       ],
     },
     {

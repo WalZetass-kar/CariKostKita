@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -28,7 +29,9 @@ import com.carikostkita.data.repository.DataCallback;
 import com.carikostkita.data.repository.KostRepository;
 import com.carikostkita.ui.adapter.KostAdapter;
 import com.carikostkita.ui.adapter.KostCarouselAdapter;
+import com.carikostkita.ui.adapter.StoryFeedAdapter;
 import com.carikostkita.ui.detail.DetailKostActivity;
+import com.carikostkita.ui.story.StoryFeedActivity;
 import com.carikostkita.ui.location.LocationPickerBottomSheet;
 import com.carikostkita.ui.main.MainActivity;
 import com.carikostkita.ui.map.MapSearchActivity;
@@ -43,6 +46,10 @@ import com.carikostkita.util.ImageLoaderUtil;
 import com.carikostkita.data.remote.SupabaseClient;
 import com.carikostkita.data.remote.dto.AdDto;
 import com.carikostkita.data.remote.dto.AdListResponse;
+import com.google.android.material.button.MaterialButton;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import android.net.Uri;
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -98,8 +105,14 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
     private RecyclerView rvKost;
     private View btnHomeSeeAll;
 
+    private EditText etHomeStoryContent;
+    private MaterialButton btnHomeStoryPost;
+    private TextView tvHomeStoriesEmpty;
+    private RecyclerView rvHomeStories;
+
     private KostAdapter kostAdapter;
     private KostCarouselAdapter carouselAdapter;
+    private StoryFeedAdapter homeStoryAdapter;
     private KostRepository kostRepository;
     private SessionManager sessionManager;
 
@@ -256,12 +269,13 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
         rvCarousel.setAdapter(carouselAdapter);
 
         kostAdapter = new KostAdapter(this);
-        rvKost.setLayoutManager(new LinearLayoutManager(requireContext()));
+        kostAdapter.setHorizontalMode(true);
+        rvKost.setLayoutManager(new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false));
         rvKost.setNestedScrollingEnabled(false);
-        // Tinggi RecyclerView mengikuti isi (maksimal 10 kartu); jangan
-        // setHasFixedSize(true) karena tingginya bukan nilai tetap.
-        rvKost.setItemViewCacheSize(12);
+        rvKost.setItemViewCacheSize(10);
         rvKost.setAdapter(kostAdapter);
+
+        setupHomeStoriesSection(view);
 
         btnHomeSeeAll = view.findViewById(R.id.btn_home_see_all);
         if (btnHomeSeeAll != null) btnHomeSeeAll.setOnClickListener(v -> openSearchTab(null));
@@ -296,9 +310,13 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
         if (btnSeeAllTerjangkau != null) btnSeeAllTerjangkau.setOnClickListener(v -> openSearchTab("SORT_CHEAPEST"));
         if (btnSeeAllNew != null) btnSeeAllNew.setOnClickListener(v -> openSearchTab(null));
 
-        swipeRefresh.setOnRefreshListener(() -> loadData(false));
+        swipeRefresh.setOnRefreshListener(() -> {
+            loadData(false);
+            loadHomeStories();
+        });
 
         loadData(true);
+        loadHomeStories();
 
         // Lokasi tidak dipaksa: izin hanya diminta saat pengguna memilihnya
         updateLocationUI();
@@ -921,5 +939,136 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
             if (areaTitles[i] != null) areaTitles[i].setText(areas[i]);
             if (areaSubs[i] != null) areaSubs[i].setText(i == 0 && (kecList == null || kecList.isEmpty()) ? "Lihat di peta" : "Kecamatan • lihat peta");
         }
+    }
+
+    private void setupHomeStoriesSection(View root) {
+        etHomeStoryContent = root.findViewById(R.id.et_home_story_content);
+        btnHomeStoryPost = root.findViewById(R.id.btn_home_story_post);
+        tvHomeStoriesEmpty = root.findViewById(R.id.tv_home_stories_empty);
+        rvHomeStories = root.findViewById(R.id.rv_home_stories);
+
+        View btnStoriesAll = root.findViewById(R.id.btn_home_stories_all);
+        View btnOpenFull = root.findViewById(R.id.btn_home_story_open_full);
+        View.OnClickListener openFull = v -> {
+            if (!AuthPrompt.require(requireContext(), "Masuk untuk membaca dan berbagi cerita anak kost.")) return;
+            startActivity(new Intent(requireContext(), StoryFeedActivity.class));
+        };
+        if (btnStoriesAll != null) btnStoriesAll.setOnClickListener(openFull);
+        if (btnOpenFull != null) btnOpenFull.setOnClickListener(openFull);
+
+        homeStoryAdapter = new StoryFeedAdapter(new StoryFeedAdapter.OnStoryActionListener() {
+            @Override
+            public void onLikeClick(JsonObject story, int position) {
+                if (!AuthPrompt.require(requireContext(), "Masuk untuk menyukai cerita.")) return;
+                StoryFeedActivity.handleLikeToggle(requireContext(), story, position, homeStoryAdapter);
+            }
+
+            @Override
+            public void onCommentClick(JsonObject story, int position) {
+                if (!AuthPrompt.require(requireContext(), "Masuk untuk berkomentar di cerita.")) return;
+                StoryFeedActivity.showCommentsDialog(requireContext(), story, position, homeStoryAdapter);
+            }
+
+            @Override
+            public void onActionClick(JsonObject story, int position) {
+                if (!AuthPrompt.require(requireContext(), "Masuk untuk melanjutkan.")) return;
+                StoryFeedActivity.handleMoreAction(requireContext(), story, position, homeStoryAdapter);
+            }
+        });
+        if (rvHomeStories != null) {
+            rvHomeStories.setLayoutManager(new LinearLayoutManager(requireContext()));
+            rvHomeStories.setNestedScrollingEnabled(false);
+            rvHomeStories.setAdapter(homeStoryAdapter);
+        }
+
+        if (btnHomeStoryPost != null) {
+            btnHomeStoryPost.setOnClickListener(v -> publishQuickHomeStory());
+        }
+    }
+
+    private void loadHomeStories() {
+        if (!isAdded() || homeStoryAdapter == null) return;
+        if (!sessionManager.isLoggedIn()) {
+            homeStoryAdapter.submitList(new ArrayList<>());
+            if (tvHomeStoriesEmpty != null) tvHomeStoriesEmpty.setVisibility(View.VISIBLE);
+            return;
+        }
+        SupabaseClient.getInstance().createStoryService()
+                .listStories(null, null, null, 1, 3)
+                .enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (!isAdded() || homeStoryAdapter == null) return;
+                        if (!response.isSuccessful() || response.body() == null || !response.body().has("data")) {
+                            if (tvHomeStoriesEmpty != null && homeStoryAdapter.getItemCount() == 0) {
+                                tvHomeStoriesEmpty.setText("Belum ada cerita anak kost. Bagikan cerita pertamamu di atas!");
+                                tvHomeStoriesEmpty.setVisibility(View.VISIBLE);
+                            }
+                            return;
+                        }
+                        JsonArray arr = response.body().getAsJsonArray("data");
+                        List<JsonObject> list = new ArrayList<>();
+                        for (JsonElement el : arr) {
+                            if (el.isJsonObject()) list.add(el.getAsJsonObject());
+                        }
+                        homeStoryAdapter.submitList(list);
+                        if (tvHomeStoriesEmpty != null) {
+                            tvHomeStoriesEmpty.setText("Belum ada cerita anak kost. Bagikan cerita pertamamu di atas!");
+                            tvHomeStoriesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        if (isAdded() && tvHomeStoriesEmpty != null && homeStoryAdapter.getItemCount() == 0) {
+                            tvHomeStoriesEmpty.setVisibility(View.VISIBLE);
+                        }
+                    }
+                });
+    }
+
+    private void publishQuickHomeStory() {
+        if (!AuthPrompt.require(requireContext(), "Masuk untuk membagikan cerita anak kost.")) return;
+        if (etHomeStoryContent == null || btnHomeStoryPost == null) return;
+        String text = etHomeStoryContent.getText().toString().trim();
+        if (text.length() < 3) {
+            Toast.makeText(requireContext(), "Tuliskan cerita minimal 3 karakter.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        JsonObject body = new JsonObject();
+        body.addProperty("content", text);
+        body.addProperty("category", "SEHARI_HARI");
+        String city = userLocationManager.getActiveCity();
+        if (city != null && !city.trim().isEmpty()) {
+            body.addProperty("area_tag", city.trim());
+        }
+
+        btnHomeStoryPost.setEnabled(false);
+        btnHomeStoryPost.setText("Mengirim...");
+        SupabaseClient.getInstance().createStoryService().createStory(body)
+                .enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (!isAdded()) return;
+                        btnHomeStoryPost.setEnabled(true);
+                        btnHomeStoryPost.setText("Bagikan");
+                        if (!response.isSuccessful() || response.body() == null || !response.body().has("data")) {
+                            Toast.makeText(requireContext(), "Gagal membagikan cerita.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        etHomeStoryContent.setText("");
+                        homeStoryAdapter.prependStory(response.body().getAsJsonObject("data"));
+                        if (tvHomeStoriesEmpty != null) tvHomeStoriesEmpty.setVisibility(View.GONE);
+                        Toast.makeText(requireContext(), "Cerita dibagikan ke beranda!", Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        if (!isAdded()) return;
+                        btnHomeStoryPost.setEnabled(true);
+                        btnHomeStoryPost.setText("Bagikan");
+                        Toast.makeText(requireContext(), "Koneksi bermasalah.", Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }

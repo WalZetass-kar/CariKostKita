@@ -1083,14 +1083,16 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Daftar cuplikan: maksimal 10 kost terdekat -->
+                <!-- Daftar cuplikan: maksimal 10 kost terdekat (scroll ke samping) -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rv_home_kost"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
+                    android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
-                    android:overScrollMode="never" />
+                    android:overScrollMode="never"
+                    android:paddingHorizontal="14dp" />
 
                 <!-- Cuplikan beranda: buka daftar lengkap di tab Cari -->
                 <com.google.android.material.button.MaterialButton
@@ -1099,7 +1101,7 @@
                     android:layout_height="48dp"
                     android:layout_marginHorizontal="20dp"
                     android:layout_marginTop="12dp"
-                    android:layout_marginBottom="24dp"
+                    android:layout_marginBottom="16dp"
                     android:backgroundTint="@color/surface"
                     android:text="Lihat selengkapnya"
                     android:textAllCaps="false"
@@ -1110,6 +1112,156 @@
                     app:cornerRadius="12dp"
                     app:strokeColor="@color/border_subtle"
                     app:strokeWidth="1dp" />
+
+                <!-- SECTION 3: Cerita Anak Kost (Postingan Komunitas tepat di bawah 10 kost terdekat) -->
+                <LinearLayout
+                    android:id="@+id/layout_home_stories_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:layout_width="4dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="10dp"
+                            android:background="@drawable/bg_headline_accent" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Cerita Anak Kost"
+                            android:textColor="@color/text_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btn_home_stories_all"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:text="Lihat semua"
+                            android:textColor="@color/primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        app:cardBackgroundColor="@color/surface"
+                        app:cardCornerRadius="16dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/border"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="12dp">
+
+                            <EditText
+                                android:id="@+id/et_home_story_content"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_input_field"
+                                android:gravity="top|start"
+                                android:hint="Ceritakan keseharian kost atau info sekitar kampus..."
+                                android:inputType="textMultiLine|textCapSentences"
+                                android:maxLength="1000"
+                                android:minLines="2"
+                                android:padding="10dp"
+                                android:textColor="@color/text_primary"
+                                android:textColorHint="@color/text_muted"
+                                android:textSize="13sp" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_home_story_open_full"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="36dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minHeight="0dp"
+                                    android:text="Tambah Foto"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/primary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@color/surface_variant"
+                                    app:cornerRadius="10dp"
+                                    app:elevation="0dp"
+                                    app:icon="@drawable/ic_camera"
+                                    app:iconSize="15dp"
+                                    app:iconTint="@color/primary"
+                                    app:strokeColor="@color/border"
+                                    app:strokeWidth="1dp" />
+
+                                <View
+                                    android:layout_width="0dp"
+                                    android:layout_height="1dp"
+                                    android:layout_weight="1" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_home_story_post"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="36dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minHeight="0dp"
+                                    android:paddingHorizontal="14dp"
+                                    android:text="Bagikan"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/on_primary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@color/primary"
+                                    app:cornerRadius="10dp"
+                                    app:elevation="0dp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <TextView
+                        android:id="@+id/tv_home_stories_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_info_banner"
+                        android:gravity="center"
+                        android:padding="14dp"
+                        android:text="Masuk atau bagikan cerita pertama untuk melihat postingan komunitas anak kost."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:visibility="gone" />
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rv_home_stories"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:nestedScrollingEnabled="false"
+                        android:overScrollMode="never" />
+                </LinearLayout>
 
             </LinearLayout>
 
