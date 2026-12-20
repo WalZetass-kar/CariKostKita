@@ -2227,3 +2227,58 @@ img {
     page-break-inside: avoid;
   }
 }
+
+/* =========================================================================
+   Cerita Anak Kost — Micro-interactions & Feed Animations
+   ========================================================================= */
+@keyframes ckkStoryEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ckkStoryNewGlow {
+  0% {
+    box-shadow: 0 0 0 3px rgba(232, 197, 137, 0.85), 0 10px 26px rgba(121, 15, 19, 0.14);
+  }
+  100% {
+    box-shadow: 0 1px 2px rgba(48, 42, 40, 0.04);
+  }
+}
+
+@keyframes ckkCommentDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ckk-story-enter {
+  animation: ckkStoryEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ckk-story-new-glow {
+  animation: ckkStoryEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both,
+             ckkStoryNewGlow 1.5s ease-out 0.1s forwards;
+}
+
+.ckk-comment-drawer-in {
+  animation: ckkCommentDrawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ckk-story-enter,
+  .ckk-story-new-glow,
+  .ckk-comment-drawer-in {
+    animation: none !important;
+  }
+}

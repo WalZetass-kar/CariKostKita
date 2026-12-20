@@ -434,6 +434,36 @@ public class StoryFeedActivity extends AppCompatActivity implements StoryFeedAda
         box.addView(item);
     }
 
+    public static void showPhotoLightbox(Context ctx, String imageUrl, String caption) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(android.graphics.Color.parseColor("#140304"));
+        int pad = Math.round(14 * d);
+        container.setPadding(pad, pad, pad, pad);
+
+        ImageView iv = new ImageView(ctx);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(380 * d)));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ImageLoaderUtil.loadImage(iv, imageUrl);
+
+        TextView tvCap = new TextView(ctx);
+        tvCap.setText(caption);
+        tvCap.setTextColor(android.graphics.Color.parseColor("#E8DFD5"));
+        tvCap.setTextSize(12.5f);
+        tvCap.setPadding(0, Math.round(10 * d), 0, 0);
+        tvCap.setMaxLines(3);
+
+        container.addView(iv);
+        container.addView(tvCap);
+
+        new MaterialAlertDialogBuilder(ctx)
+                .setView(container)
+                .setPositiveButton("Tutup", null)
+                .show();
+    }
+
     public static void handleMoreAction(
             Context ctx, JsonObject story, int position, StoryFeedAdapter adapter) {
         if (story == null || !story.has("id")) return;

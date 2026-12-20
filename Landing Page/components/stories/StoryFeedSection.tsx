@@ -4,14 +4,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Copy,
   Flag,
+  Globe2,
   Heart,
   ImagePlus,
   Loader2,
   MapPin,
   MessageSquare,
+  MoreHorizontal,
   Search,
   Send,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,6 +23,7 @@ import type { CommunityStoryItem, StoryCategory, StoryCommentItem } from '@/lib/
 import { useAuth, useToast } from '@/components/providers/AppProviders';
 import { ApiClientError, bffFetch, uploadImageViaBff } from '@/lib/bff-client';
 import { normalizeMediaUrl } from '@/lib/slug';
+import { HeartBurst } from '@/components/kost/HeartBurst';
 import { ConfirmModal } from '@/components/ui/Modal';
 
 const CATEGORY_OPTIONS: { key: StoryCategory; label: string }[] = [
@@ -53,6 +58,14 @@ function initialsOf(name?: string | null): string {
   return clean.slice(0, 2).toUpperCase();
 }
 
+function formatLikeSummary(likedByMe: boolean, likesCount: number): string {
+  if (likesCount <= 0) return '';
+  if (likedByMe) {
+    return likesCount === 1 ? 'Kamu menyukai ini' : `Kamu dan ${likesCount - 1} lainnya`;
+  }
+  return `${likesCount} orang menyukai`;
+}
+
 export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -68,13 +81,21 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
   const [filterArea, setFilterArea] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Composer state
+  // Composer state (FB-style expandable composer)
+  const [composerFocused, setComposerFocused] = useState(mode === 'full');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<StoryCategory>('SEHARI_HARI');
   const [areaTag, setAreaTag] = useState('');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [freshPostId, setFreshPostId] = useState<number | null>(null);
+
+  // Per-card UI state: burst animations, expanded text, menu dropdown, photo lightbox
+  const [burstKeys, setBurstKeys] = useState<Record<number, number>>({});
+  const [expandedTextIds, setExpandedTextIds] = useState<Record<number, boolean>>({});
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; caption: string } | null>(null);
 
   // Comments state keyed by storyId
   const [openCommentsId, setOpenCommentsId] = useState<number | null>(null);
@@ -131,10 +152,18 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
     void loadStories(1, false);
   }, [loadStories]);
 
+  useEffect(() => {
+    if (openMenuId === null) return;
+    const closeMenu = () => setOpenMenuId(null);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, [openMenuId]);
+
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setComposerFocused(true);
     setUploadingImage(true);
     try {
       const uploaded = await uploadImageViaBff(file);
@@ -171,11 +200,13 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
         }),
       });
       if (res?.data) {
+        setFreshPostId(res.data.id);
         setStories((prev) => [res.data, ...prev]);
       }
       setContent('');
       setAreaTag('');
       setImageUrl(null);
+      if (mode === 'home') setComposerFocused(false);
       toast({ kind: 'success', title: 'Cerita kamu sudah tayang di Beranda!' });
     } catch (err) {
       toast({
@@ -187,26 +218,31 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
     }
   };
 
-  const handleToggleLike = async (storyId: number) => {
+  const handleToggleLike = async (story: CommunityStoryItem) => {
+    const becomingLiked = !story.is_liked_by_me;
+    if (becomingLiked) {
+      setBurstKeys((prev) => ({ ...prev, [story.id]: (prev[story.id] || 0) + 1 }));
+    }
+
     setStories((prev) =>
       prev.map((item) =>
-        item.id === storyId
+        item.id === story.id
           ? {
               ...item,
-              is_liked_by_me: !item.is_liked_by_me,
-              likes_count: Math.max(0, item.likes_count + (item.is_liked_by_me ? -1 : 1)),
+              is_liked_by_me: becomingLiked,
+              likes_count: Math.max(0, item.likes_count + (becomingLiked ? 1 : -1)),
             }
           : item
       )
     );
     try {
       const res = await bffFetch<{ is_liked_by_me: boolean; likes_count: number }>(
-        `/api/bff/api/v1/stories/${storyId}/like`,
+        `/api/bff/api/v1/stories/${story.id}/like`,
         { method: 'POST' }
       );
       setStories((prev) =>
         prev.map((item) =>
-          item.id === storyId
+          item.id === story.id
             ? {
                 ...item,
                 is_liked_by_me: Boolean(res.is_liked_by_me),
@@ -283,6 +319,22 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
     }
   };
 
+  const handleShareStory = async (story: CommunityStoryItem) => {
+    const shareText = `${story.author_name} di Cerita Anak Kost CariKostKita:\n"${story.content}"\nhttps://carikostkita.my.id/app/cerita`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Cerita Anak Kost CariKostKita', text: shareText });
+        return;
+      }
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText);
+        toast({ kind: 'success', title: 'Teks cerita disalin ke clipboard' });
+      }
+    } catch {
+      // Ignore user-cancelled native share sheet
+    }
+  };
+
   const confirmDelete = async () => {
     if (!deleteTargetId) return;
     setDeleting(true);
@@ -347,20 +399,20 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
         )}
       </div>
 
-      {/* Composer Box (FB-style quick status post) */}
+      {/* FB-Style Post Composer */}
       <form
         onSubmit={handlePublish}
-        className="rounded-2xl border border-[#E8E0D5] bg-white p-4 sm:p-5 shadow-sm space-y-3"
+        className="rounded-2xl border border-[#E8E0D5] bg-white p-4 sm:p-5 shadow-sm transition-shadow focus-within:shadow-md focus-within:border-[#D8B48A]"
       >
         <div className="flex items-start gap-3">
           {myAvatarUrl ? (
             <img
               src={myAvatarUrl}
               alt={user?.nama || 'Profil'}
-              className="h-10 w-10 rounded-full object-cover border border-[#E8C589] shrink-0"
+              className="h-10 w-10 rounded-full object-cover border-2 border-[#E8C589] shrink-0"
             />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#790F13] text-xs font-extrabold text-[#FCFAF5]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#790F13] text-xs font-extrabold text-[#FCFAF5] ring-2 ring-[#E8C589]/70">
               {initialsOf(user?.nama)}
             </div>
           )}
@@ -368,24 +420,25 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
           <div className="flex-1 min-w-0 space-y-2.5">
             <textarea
               value={content}
+              onFocus={() => setComposerFocused(true)}
               onChange={(e) => setContent(e.target.value)}
-              rows={2}
+              rows={composerFocused || content.length > 0 ? 3 : 1}
               maxLength={1000}
-              placeholder={`Cerita kost apa hari ini, ${user?.nama?.split(' ')[0] || 'teman'}? (contoh: info sarapan murah dekat UNRI atau suasana malam kost...)`}
-              className="w-full rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] px-3.5 py-2.5 text-sm text-[#261B19] placeholder:text-[#8A7C78] focus:border-[#790F13] focus:bg-white focus:outline-none resize-none"
+              placeholder={`Apa cerita kostmu hari ini, ${user?.nama?.split(' ')[0] || 'teman'}?`}
+              className="w-full rounded-2xl border border-[#E8E0D5] bg-[#FCFAF5] px-4 py-2.5 text-sm text-[#261B19] placeholder:text-[#7A6B67] focus:border-[#790F13] focus:bg-white focus:outline-none resize-none transition-all duration-200"
             />
 
             {imageUrl && (
-              <div className="relative inline-block rounded-xl overflow-hidden border border-[#E8E0D5]">
+              <div className="ckk-story-enter relative inline-block rounded-xl overflow-hidden border border-[#E8E0D5]">
                 <img
                   src={normalizeMediaUrl(imageUrl) || imageUrl}
                   alt="Lampiran cerita"
-                  className="max-h-52 w-auto object-cover"
+                  className="max-h-56 w-auto object-cover"
                 />
                 <button
                   type="button"
                   onClick={() => setImageUrl(null)}
-                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black active:scale-95 transition"
                   aria-label="Hapus foto lampiran"
                 >
                   <X className="h-4 w-4" />
@@ -395,7 +448,29 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#F0EAE0]">
+        {/* Category Pills + Actions */}
+        {(composerFocused || content.length > 0 || imageUrl) && (
+          <div className="ckk-comment-drawer-in mt-3 pt-3 border-t border-[#F0EAE0] space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CATEGORY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setCategory(opt.key)}
+                  className={`h-7 rounded-full px-3 text-[11px] font-bold transition active:scale-95 ${
+                    category === opt.key
+                      ? 'bg-[#790F13] text-white shadow-xs'
+                      : 'bg-[#FCFAF5] text-[#5C4E4B] border border-[#E8E0D5] hover:border-[#790F13]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-3 pt-2.5 border-t border-[#F4EFE6] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={fileInputRef}
@@ -408,7 +483,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImage}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] px-3 text-xs font-bold text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] px-3 text-xs font-bold text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] active:scale-95 disabled:opacity-50 transition"
             >
               {uploadingImage ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -418,26 +493,14 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
               <span>{uploadingImage ? 'Mengunggah...' : 'Foto'}</span>
             </button>
 
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as StoryCategory)}
-              aria-label="Kategori cerita"
-              className="h-9 rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] px-2.5 text-xs font-bold text-[#261B19] focus:border-[#790F13] focus:outline-none"
-            >
-              {CATEGORY_OPTIONS.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
             <input
               type="text"
               value={areaTag}
+              onFocus={() => setComposerFocused(true)}
               onChange={(e) => setAreaTag(e.target.value)}
               list="story-area-presets"
               maxLength={60}
-              placeholder="Area (mis. Panam)"
+              placeholder="Tag area (mis. Panam)"
               className="h-9 w-36 rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] px-3 text-xs font-medium text-[#261B19] placeholder:text-[#8A7C78] focus:border-[#790F13] focus:outline-none"
             />
             <datalist id="story-area-presets">
@@ -450,7 +513,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
           <button
             type="submit"
             disabled={posting || uploadingImage || content.trim().length < 3}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5E0A0D] disabled:opacity-50 transition"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5E0A0D] active:scale-95 disabled:opacity-50 transition"
           >
             {posting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             <span>{posting ? 'Membagikan...' : 'Bagikan Cerita'}</span>
@@ -465,7 +528,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
             <button
               type="button"
               onClick={() => setFilterCategory('ALL')}
-              className={`h-8 rounded-full px-3 text-xs font-bold transition ${
+              className={`h-8 rounded-full px-3 text-xs font-bold transition active:scale-95 ${
                 filterCategory === 'ALL'
                   ? 'bg-[#790F13] text-white'
                   : 'bg-[#FCFAF5] text-[#5C4E4B] border border-[#E8E0D5] hover:border-[#790F13]'
@@ -478,7 +541,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
                 key={opt.key}
                 type="button"
                 onClick={() => setFilterCategory(opt.key)}
-                className={`h-8 rounded-full px-3 text-xs font-bold transition ${
+                className={`h-8 rounded-full px-3 text-xs font-bold transition active:scale-95 ${
                   filterCategory === opt.key
                     ? 'bg-[#790F13] text-white'
                     : 'bg-[#FCFAF5] text-[#5C4E4B] border border-[#E8E0D5] hover:border-[#790F13]'
@@ -513,9 +576,20 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
 
       {/* Stories List */}
       {loading ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="h-36 animate-pulse rounded-2xl border border-[#E8E0D5] bg-white/80 p-4" />
+            <div key={i} className="rounded-2xl border border-[#E8E0D5] bg-white p-5 space-y-3 animate-pulse">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-[#EFE7DB]" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-3.5 w-36 rounded bg-[#EFE7DB]" />
+                  <div className="h-2.5 w-24 rounded bg-[#F5EFE6]" />
+                </div>
+              </div>
+              <div className="h-3 w-full rounded bg-[#F5EFE6]" />
+              <div className="h-3 w-4/5 rounded bg-[#F5EFE6]" />
+              <div className="h-8 w-full rounded-xl bg-[#FCFAF5]" />
+            </div>
           ))}
         </div>
       ) : stories.length === 0 ? (
@@ -527,16 +601,24 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
         </div>
       ) : (
         <div className="space-y-4">
-          {stories.map((story) => {
+          {stories.map((story, idx) => {
             const authorAvatar = normalizeMediaUrl(story.author_avatar_url);
             const postPhoto = normalizeMediaUrl(story.image_url);
             const commentsOpen = openCommentsId === story.id;
             const comments = commentsMap[story.id] || [];
+            const isFresh = freshPostId === story.id;
+            const isLongText = story.content.length > 220;
+            const isExpanded = Boolean(expandedTextIds[story.id]);
+            const likeSummary = formatLikeSummary(story.is_liked_by_me, story.likes_count);
+            const burstKey = burstKeys[story.id] || 0;
 
             return (
               <article
                 key={story.id}
-                className="rounded-2xl border border-[#E8E0D5] bg-white p-4 sm:p-5 shadow-sm space-y-3"
+                style={{ animationDelay: `${Math.min(idx, 5) * 45}ms` }}
+                className={`rounded-2xl border border-[#E8E0D5] bg-white p-4 sm:p-5 shadow-sm transition hover:shadow-md space-y-3 ${
+                  isFresh ? 'ckk-story-new-glow' : 'ckk-story-enter'
+                }`}
               >
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
@@ -545,7 +627,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
                       <img
                         src={authorAvatar}
                         alt={story.author_name}
-                        className="h-10 w-10 rounded-full object-cover border border-[#E8E0D5] shrink-0"
+                        className="h-10 w-10 rounded-full object-cover border border-[#E8C589] shrink-0"
                       />
                     ) : (
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF2F2] border border-[#F0CECE] text-xs font-extrabold text-[#790F13]">
@@ -565,99 +647,212 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-[#7A6B67]">
-                        {formatRelativeTime(story.created_at)}
-                        {story.kost_name ? ` - di ${story.kost_name}` : ''}
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#7A6B67]">
+                        <span>{formatRelativeTime(story.created_at)}</span>
+                        <span>-</span>
+                        <Globe2 className="h-3 w-3 text-[#8A7C78]" />
+                        <span>{story.kost_name ? `di ${story.kost_name}` : 'Komunitas Kost'}</span>
                       </p>
                     </div>
                   </div>
 
-                  {story.is_owner ? (
+                  {/* 3-dot Menu */}
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      onClick={() => setDeleteTargetId(story.id)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8A7C78] hover:bg-[#FDF2F2] hover:text-[#790F13]"
-                      title="Hapus cerita"
-                      aria-label="Hapus cerita"
+                      onClick={() => setOpenMenuId((prev) => (prev === story.id ? null : story.id))}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#7A6B67] hover:bg-[#FCFAF5] hover:text-[#261B19] active:scale-95 transition"
+                      aria-label="Menu opsi cerita"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <MoreHorizontal className="h-4 w-4" />
                     </button>
-                  ) : (
+
+                    {openMenuId === story.id && (
+                      <div className="ckk-comment-drawer-in absolute right-0 top-9 z-30 w-44 rounded-xl border border-[#E8E0D5] bg-white p-1.5 shadow-lg">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void handleShareStory(story);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#261B19] hover:bg-[#FCFAF5]"
+                        >
+                          <Copy className="h-3.5 w-3.5 text-[#5C4E4B]" />
+                          <span>Salin Teks</span>
+                        </button>
+                        {story.is_owner ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setDeleteTargetId(story.id);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#B91C1C] hover:bg-[#FDF2F2]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Hapus Cerita</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setReportTargetId(story.id);
+                              setReportReason('');
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#790F13] hover:bg-[#FDF2F2]"
+                          >
+                            <Flag className="h-3.5 w-3.5" />
+                            <span>Laporkan Cerita</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Body with FB-style expand toggle */}
+                <div>
+                  <p
+                    className={`text-sm text-[#261B19] leading-relaxed whitespace-pre-line ${
+                      isLongText && !isExpanded ? 'line-clamp-4' : ''
+                    }`}
+                  >
+                    {story.content}
+                  </p>
+                  {isLongText && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setReportTargetId(story.id);
-                        setReportReason('');
-                      }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8A7C78] hover:bg-[#FCFAF5] hover:text-[#790F13]"
-                      title="Laporkan cerita"
-                      aria-label="Laporkan cerita"
+                      onClick={() =>
+                        setExpandedTextIds((prev) => ({ ...prev, [story.id]: !isExpanded }))
+                      }
+                      className="mt-1 text-xs font-extrabold text-[#790F13] hover:underline"
                     >
-                      <Flag className="h-3.5 w-3.5" />
+                      {isExpanded ? 'Sembunyikan' : 'Lihat selengkapnya'}
                     </button>
                   )}
                 </div>
 
-                {/* Body */}
-                <p className="text-sm text-[#261B19] leading-relaxed whitespace-pre-line">{story.content}</p>
-
+                {/* Optional Photo (tap to open Lightbox) */}
                 {postPhoto && (
-                  <div className="overflow-hidden rounded-xl border border-[#E8E0D5] bg-[#FCFAF5]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: postPhoto,
+                        caption: `${story.author_name} - ${story.content.slice(0, 120)}`,
+                      })
+                    }
+                    className="group block w-full overflow-hidden rounded-xl border border-[#E8E0D5] bg-[#FCFAF5] focus:outline-none"
+                  >
                     <img
                       src={postPhoto}
                       alt={`Foto cerita ${story.author_name}`}
-                      className="max-h-96 w-full object-cover"
+                      className="max-h-[420px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
                     />
+                  </button>
+                )}
+
+                {/* FB-style Engagement Summary Row */}
+                {(story.likes_count > 0 || story.comments_count > 0) && (
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[#6A5D5A]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {story.likes_count > 0 && (
+                        <>
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#790F13] text-white shadow-xs">
+                            <Heart className="h-3 w-3 fill-white" />
+                          </span>
+                          <span className="truncate font-semibold">{likeSummary}</span>
+                        </>
+                      )}
+                    </div>
+                    {story.comments_count > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleComments(story.id)}
+                        className="font-semibold hover:underline hover:text-[#790F13]"
+                      >
+                        {story.comments_count} komentar
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {/* Actions */}
-                <div className="flex items-center gap-2 pt-2 border-t border-[#F2ECE3]">
+                {/* Action Bar with HeartBurst & Press Motion */}
+                <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-[#F2ECE3]">
                   <button
                     type="button"
-                    onClick={() => handleToggleLike(story.id)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
+                    onClick={() => void handleToggleLike(story)}
+                    className={`relative inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
                       story.is_liked_by_me
                         ? 'bg-[#FDF2F2] text-[#790F13] border border-[#F0CECE]'
-                        : 'bg-[#FCFAF5] text-[#5C4E4B] hover:bg-[#F5EFE6]'
+                        : 'text-[#5C4E4B] hover:bg-[#FCFAF5]'
                     }`}
                   >
-                    <Heart className={`h-4 w-4 ${story.is_liked_by_me ? 'fill-[#790F13]' : ''}`} />
-                    <span>Suka ({story.likes_count})</span>
+                    <span className="relative inline-flex items-center justify-center">
+                      <HeartBurst burstKey={burstKey} />
+                      <Heart
+                        key={`h-${story.id}-${burstKey}`}
+                        className={`h-4 w-4 transition-transform ${
+                          story.is_liked_by_me ? 'fill-[#790F13] text-[#790F13]' : ''
+                        } ${burstKey > 0 && story.is_liked_by_me ? 'ckk-heart-pop' : ''}`}
+                      />
+                    </span>
+                    <span>Suka</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => handleToggleComments(story.id)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
+                    onClick={() => void handleToggleComments(story.id)}
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
                       commentsOpen
                         ? 'bg-[#790F13] text-white'
-                        : 'bg-[#FCFAF5] text-[#5C4E4B] hover:bg-[#F5EFE6]'
+                        : 'text-[#5C4E4B] hover:bg-[#FCFAF5]'
                     }`}
                   >
                     <MessageSquare className="h-4 w-4" />
-                    <span>Komentar ({story.comments_count})</span>
+                    <span>Komentar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleShareStory(story)}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold text-[#5C4E4B] hover:bg-[#FCFAF5] active:scale-95 transition"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    <span>Bagikan</span>
                   </button>
                 </div>
 
-                {/* Inline Comments Drawer */}
+                {/* Animated Inline Comments Drawer */}
                 {commentsOpen && (
-                  <div className="mt-2 space-y-3 rounded-xl bg-[#FCFAF5] border border-[#E8E0D5] p-3.5">
+                  <div className="ckk-comment-drawer-in mt-2 space-y-3 rounded-xl bg-[#FCFAF5] border border-[#E8E0D5] p-3.5">
                     {loadingCommentsId === story.id ? (
-                      <p className="text-xs text-[#6A5D5A]">Memuat komentar...</p>
+                      <div className="space-y-2 animate-pulse">
+                        <div className="h-9 rounded-xl bg-white" />
+                        <div className="h-9 w-4/5 rounded-xl bg-white" />
+                      </div>
                     ) : comments.length === 0 ? (
                       <p className="text-xs text-[#6A5D5A]">Belum ada komentar. Jadilah yang pertama membalas.</p>
                     ) : (
                       <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
                         {comments.map((cm) => (
-                          <div key={cm.id} className="rounded-xl bg-white border border-[#EEE7DC] px-3 py-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-extrabold text-[#261B19]">{cm.author_name}</span>
-                              <span className="text-[10px] text-[#8A7C78]">
-                                {formatRelativeTime(cm.created_at)}
-                              </span>
+                          <div
+                            key={cm.id}
+                            className="ckk-story-enter flex items-start gap-2.5"
+                          >
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FDF2F2] border border-[#F0CECE] text-[10px] font-extrabold text-[#790F13] mt-0.5">
+                              {initialsOf(cm.author_name)}
                             </div>
-                            <p className="mt-0.5 text-xs text-[#3F322F] leading-relaxed">{cm.content}</p>
+                            <div className="flex-1 rounded-2xl bg-white border border-[#EEE7DC] px-3 py-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-extrabold text-[#261B19]">{cm.author_name}</span>
+                                <span className="text-[10px] text-[#8A7C78]">
+                                  {formatRelativeTime(cm.created_at)}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-xs text-[#3F322F] leading-relaxed">{cm.content}</p>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -678,13 +873,13 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
                         }}
                         maxLength={500}
                         placeholder="Tulis komentar..."
-                        className="h-9 flex-1 rounded-xl border border-[#D8CEBF] bg-white px-3 text-xs text-[#261B19] focus:border-[#790F13] focus:outline-none"
+                        className="h-9 flex-1 rounded-full border border-[#D8CEBF] bg-white px-3.5 text-xs text-[#261B19] focus:border-[#790F13] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => void handleSendComment(story.id)}
                         disabled={sendingCommentId === story.id || !(commentDrafts[story.id] || '').trim()}
-                        className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#790F13] px-3 text-xs font-extrabold text-white hover:bg-[#5E0A0D] disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#790F13] px-3.5 text-xs font-extrabold text-white hover:bg-[#5E0A0D] active:scale-95 disabled:opacity-50 transition"
                       >
                         <Send className="h-3.5 w-3.5" />
                         <span>Kirim</span>
@@ -702,12 +897,40 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
                 type="button"
                 onClick={() => void loadStories(page + 1, true)}
                 disabled={loadingMore}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#D8CEBF] bg-white px-5 text-xs font-extrabold text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#D8CEBF] bg-white px-5 text-xs font-extrabold text-[#261B19] hover:border-[#790F13] hover:text-[#790F13] active:scale-95 disabled:opacity-50 transition"
               >
                 {loadingMore ? 'Memuat...' : 'Muat Cerita Lainnya'}
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Photo Lightbox Modal */}
+      {lightboxPhoto && (
+        <div
+          onClick={() => setLightboxPhoto(null)}
+          className="ckk-comment-drawer-in fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            aria-label="Tutup pratinjau foto"
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-3xl max-h-[88vh] flex flex-col items-center gap-3"
+          >
+            <img
+              src={lightboxPhoto.url}
+              alt="Foto cerita"
+              className="max-h-[78vh] w-auto rounded-2xl object-contain shadow-2xl"
+            />
+            <p className="text-center text-xs text-white/85 max-w-lg">{lightboxPhoto.caption}</p>
+          </div>
         </div>
       )}
 
@@ -724,7 +947,7 @@ export function StoryFeedSection({ mode = 'home' }: { mode?: 'home' | 'full' }) 
 
       {reportTargetId !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-3">
+          <div className="ckk-story-enter w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <h3 className="text-base font-extrabold text-[#261B19]">Laporkan Cerita</h3>
             <p className="text-xs text-[#5C4E4B]">
               Beri tahu Admin alasan postingan ini melanggar ketentuan komunitas.
