@@ -1,46 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/card_story_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="1dp"
-    app:strokeColor="@color/border"
-    app:strokeWidth="1dp">
+    android:background="@color/surface"
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="14dp">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp">
 
-        <!-- Author Header -->
+        <!-- Left Gutter: Avatar + Threads Vertical Line -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_width="40dp"
+            android:layout_height="match_parent"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp">
+
+                <TextView
+                    android:id="@+id/tv_story_avatar_initial"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_initial_avatar"
+                    android:gravity="center"
+                    android:text="CK"
+                    android:textColor="@color/primary"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/iv_story_avatar"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="Foto profil penulis"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <View
+                android:id="@+id/view_story_thread_line"
+                android:layout_width="2dp"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:background="@color/divider"
+                android:visibility="gone" />
 
             <TextView
-                android:id="@+id/tv_story_avatar_initial"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:id="@+id/tv_story_thread_node"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_initial_avatar"
                 android:gravity="center"
-                android:text="CK"
+                android:text="••"
                 android:textColor="@color/primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
 
+        <!-- Right Content Column -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Header: Author, Role Badge, Time, Menu -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_story_author"
@@ -50,233 +93,213 @@
                     android:maxLines="1"
                     android:text="Penghuni Kost"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="14.5sp"
                     android:textStyle="bold" />
 
+                <ImageView
+                    android:id="@+id/iv_story_verified_badge"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="Akun terverifikasi"
+                    android:src="@drawable/ic_verified"
+                    android:visibility="gone" />
+
                 <TextView
-                    android:id="@+id/tv_story_meta"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/tv_story_time"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Baru saja • Komunitas Kost"
+                    android:text="Baru"
                     android:textColor="@color/text_muted"
-                    android:textSize="11sp" />
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/btn_story_more"
+                    android:layout_width="40dp"
+                    android:layout_height="32dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Menu opsi cerita"
+                    android:gravity="center"
+                    android:text="•••"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Inline Subtle Topic / Area Metadata (Threads style) -->
             <TextView
-                android:id="@+id/tv_story_category"
+                android:id="@+id/tv_story_topic_line"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_badge_role_neutral"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="4dp"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Sehari-hari"
-                android:textColor="@color/primary"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btn_story_more"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_marginStart="2dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Menu opsi cerita"
-                android:gravity="center"
-                android:text="•••"
                 android:textColor="@color/text_muted"
                 android:textSize="12sp"
                 android:textStyle="bold" />
-        </LinearLayout>
 
-        <!-- Area Chip (optional) -->
-        <TextView
-            android:id="@+id/tv_story_area"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_info_banner"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:text="Area: Panam"
-            android:textColor="@color/primary_dark"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Content Body with Expand Toggle -->
-        <TextView
-            android:id="@+id/tv_story_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:ellipsize="end"
-            android:lineSpacingExtra="3dp"
-            android:maxLines="4"
-            android:textColor="@color/text_primary"
-            android:textSize="13.5sp" />
-
-        <TextView
-            android:id="@+id/tv_story_read_more"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:paddingVertical="2dp"
-            android:text="Lihat selengkapnya"
-            android:textColor="@color/primary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Optional Photo Card (Tap for Lightbox) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_story_photo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/surface_variant"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/border"
-            app:strokeWidth="1dp">
-
-            <ImageView
-                android:id="@+id/iv_story_photo"
+            <!-- Post Text Body -->
+            <TextView
+                android:id="@+id/tv_story_content"
                 android:layout_width="match_parent"
-                android:layout_height="200dp"
-                android:contentDescription="Foto cerita"
-                android:scaleType="centerCrop" />
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- FB-style Engagement Summary Row -->
-        <LinearLayout
-            android:id="@+id/layout_story_stats_row"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/layout_story_likes_badge"
-                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:lineSpacingExtra="4dp"
+                android:maxLines="5"
+                android:textColor="@color/text_primary"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/tv_story_read_more"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:paddingVertical="2dp"
+                android:text="Selengkapnya"
+                android:textColor="@color/primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- Optional Media Photo with Double-Tap Heart Overlay -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_story_photo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/surface_variant"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/iv_story_photo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="Foto cerita"
+                        android:maxHeight="340dp"
+                        android:minHeight="160dp"
+                        android:scaleType="centerCrop" />
+
+                    <ImageView
+                        android:id="@+id/iv_story_double_tap_heart"
+                        android:layout_width="76dp"
+                        android:layout_height="76dp"
+                        android:layout_gravity="center"
+                        android:alpha="0"
+                        android:contentDescription="Animasi suka"
+                        android:src="@drawable/ic_threads_heart_filled"
+                        app:tint="@color/white" />
+                </FrameLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Threads Minimalist Action Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginStart="-6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:background="@drawable/bg_badge_putra"
-                    android:contentDescription="Suka"
-                    android:padding="4dp"
-                    android:src="@drawable/ic_heart_filled"
-                    app:tint="@color/on_primary" />
-
-                <TextView
-                    android:id="@+id/tv_story_like_summary"
+                <LinearLayout
+                    android:id="@+id/btn_story_like_wrap"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/text_muted"
-                    android:textSize="11.5sp" />
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:id="@+id/iv_story_like_icon"
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
+                        android:contentDescription="Suka cerita"
+                        android:src="@drawable/ic_threads_heart_outline" />
+
+                    <TextView
+                        android:id="@+id/tv_story_like_count"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:text="0"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btn_story_comment_wrap"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="10dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="Komentari cerita"
+                        android:src="@drawable/ic_threads_comment" />
+
+                    <TextView
+                        android:id="@+id/tv_story_comment_count"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:text="0"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btn_story_share_icon"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Bagikan cerita"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_threads_share" />
             </LinearLayout>
 
+            <!-- Threads Engagement Summary Line -->
             <TextView
-                android:id="@+id/tv_story_comment_summary"
+                android:id="@+id/tv_story_stats_summary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:paddingVertical="2dp"
                 android:textColor="@color/text_muted"
-                android:textSize="11.5sp" />
-        </LinearLayout>
-
-        <!-- Divider -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="10dp"
-            android:background="@color/divider" />
-
-        <!-- Actions: Like, Comment, Share -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_story_like"
-                android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:text="Suka"
-                android:textAllCaps="false"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/surface"
-                app:cornerRadius="10dp"
-                app:elevation="0dp"
-                app:icon="@drawable/ic_heart_outline"
-                app:iconGravity="textStart"
-                app:iconSize="16dp"
-                app:iconTint="@color/text_secondary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_story_comment"
-                android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:text="Komentar"
-                android:textAllCaps="false"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/surface"
-                app:cornerRadius="10dp"
-                app:elevation="0dp"
-                app:icon="@drawable/ic_nav_chat"
-                app:iconGravity="textStart"
-                app:iconSize="16dp"
-                app:iconTint="@color/text_secondary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_story_share"
-                android:layout_width="0dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:text="Bagikan"
-                android:textAllCaps="false"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/surface"
-                app:cornerRadius="10dp"
-                app:elevation="0dp"
-                app:icon="@drawable/ic_share"
-                app:iconGravity="textStart"
-                app:iconSize="16dp"
-                app:iconTint="@color/text_secondary" />
+                android:textSize="12.5sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+</LinearLayout>

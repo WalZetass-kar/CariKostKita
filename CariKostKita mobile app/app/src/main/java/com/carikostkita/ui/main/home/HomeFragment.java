@@ -31,6 +31,8 @@ import com.carikostkita.ui.adapter.KostAdapter;
 import com.carikostkita.ui.adapter.KostCarouselAdapter;
 import com.carikostkita.ui.adapter.StoryFeedAdapter;
 import com.carikostkita.ui.detail.DetailKostActivity;
+import com.carikostkita.ui.story.StoryCommentsBottomSheet;
+import com.carikostkita.ui.story.StoryComposerBottomSheet;
 import com.carikostkita.ui.story.StoryFeedActivity;
 import com.carikostkita.ui.location.LocationPickerBottomSheet;
 import com.carikostkita.ui.main.MainActivity;
@@ -105,8 +107,7 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
     private RecyclerView rvKost;
     private View btnHomeSeeAll;
 
-    private EditText etHomeStoryContent;
-    private MaterialButton btnHomeStoryPost;
+    private ImageView ivHomeStoryMyAvatar;
     private TextView tvHomeStoriesEmpty;
     private RecyclerView rvHomeStories;
 
@@ -942,19 +943,64 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
     }
 
     private void setupHomeStoriesSection(View root) {
-        etHomeStoryContent = root.findViewById(R.id.et_home_story_content);
-        btnHomeStoryPost = root.findViewById(R.id.btn_home_story_post);
+        ivHomeStoryMyAvatar = root.findViewById(R.id.iv_home_story_my_avatar);
         tvHomeStoriesEmpty = root.findViewById(R.id.tv_home_stories_empty);
         rvHomeStories = root.findViewById(R.id.rv_home_stories);
 
+        if (ivHomeStoryMyAvatar != null) {
+            UserAvatarHelper.loadAvatar(ivHomeStoryMyAvatar, sessionManager.getUserAvatar());
+        }
+
         View btnStoriesAll = root.findViewById(R.id.btn_home_stories_all);
-        View btnOpenFull = root.findViewById(R.id.btn_home_story_open_full);
+        View btnFooterAll = root.findViewById(R.id.btn_home_stories_footer_all);
+        View btnComposeBar = root.findViewById(R.id.btn_home_story_compose_bar);
+        View btnOpenPhoto = root.findViewById(R.id.btn_home_story_open_full);
+
         View.OnClickListener openFull = v -> {
             if (!AuthPrompt.require(requireContext(), "Masuk untuk membaca dan berbagi cerita anak kost.")) return;
             startActivity(new Intent(requireContext(), StoryFeedActivity.class));
         };
         if (btnStoriesAll != null) btnStoriesAll.setOnClickListener(openFull);
-        if (btnOpenFull != null) btnOpenFull.setOnClickListener(openFull);
+        if (btnFooterAll != null) btnFooterAll.setOnClickListener(openFull);
+
+        if (btnComposeBar != null) {
+            btnComposeBar.setOnClickListener(v -> {
+                if (!AuthPrompt.require(requireContext(), "Masuk untuk membagikan cerita anak kost.")) return;
+                StoryComposerBottomSheet.newInstance(false)
+                        .show(getChildFragmentManager(), "home_story_composer");
+            });
+        }
+        if (btnOpenPhoto != null) {
+            btnOpenPhoto.setOnClickListener(v -> {
+                if (!AuthPrompt.require(requireContext(), "Masuk untuk membagikan cerita berfoto.")) return;
+                StoryComposerBottomSheet.newInstance(true)
+                        .show(getChildFragmentManager(), "home_story_composer_photo");
+            });
+        }
+
+        getChildFragmentManager().setFragmentResultListener(
+                StoryComposerBottomSheet.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                (key, bundle) -> {
+                    String raw = bundle.getString(StoryComposerBottomSheet.BUNDLE_STORY_JSON);
+                    if (raw == null || raw.isEmpty() || homeStoryAdapter == null) return;
+                    try {
+                        JsonObject created = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+                        homeStoryAdapter.prependStory(created);
+                        if (tvHomeStoriesEmpty != null) tvHomeStoriesEmpty.setVisibility(View.GONE);
+                    } catch (Exception ignored) {}
+                });
+
+        getChildFragmentManager().setFragmentResultListener(
+                StoryCommentsBottomSheet.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                (key, bundle) -> {
+                    long sid = bundle.getLong(StoryCommentsBottomSheet.BUNDLE_STORY_ID, -1L);
+                    int cnt = bundle.getInt(StoryCommentsBottomSheet.BUNDLE_COMMENTS_COUNT, 0);
+                    if (sid > 0 && homeStoryAdapter != null) {
+                        homeStoryAdapter.updateCommentsCount(sid, cnt);
+                    }
+                });
 
         homeStoryAdapter = new StoryFeedAdapter(new StoryFeedAdapter.OnStoryActionListener() {
             @Override
@@ -966,7 +1012,12 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
             @Override
             public void onCommentClick(JsonObject story, int position) {
                 if (!AuthPrompt.require(requireContext(), "Masuk untuk berkomentar di cerita.")) return;
-                StoryFeedActivity.showCommentsDialog(requireContext(), story, position, homeStoryAdapter);
+                long sid = story.has("id") ? story.get("id").getAsLong() : -1L;
+                if (sid <= 0) return;
+                String author = story.has("author_name") && !story.get("author_name").isJsonNull()
+                        ? story.get("author_name").getAsString() : "";
+                StoryCommentsBottomSheet.newInstance(sid, author)
+                        .show(getChildFragmentManager(), "home_story_comments");
             }
 
             @Override
@@ -980,21 +1031,20 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
             rvHomeStories.setNestedScrollingEnabled(false);
             rvHomeStories.setAdapter(homeStoryAdapter);
         }
-
-        if (btnHomeStoryPost != null) {
-            btnHomeStoryPost.setOnClickListener(v -> publishQuickHomeStory());
-        }
     }
 
     private void loadHomeStories() {
         if (!isAdded() || homeStoryAdapter == null) return;
+        if (ivHomeStoryMyAvatar != null) {
+            UserAvatarHelper.loadAvatar(ivHomeStoryMyAvatar, sessionManager.getUserAvatar());
+        }
         if (!sessionManager.isLoggedIn()) {
             homeStoryAdapter.submitList(new ArrayList<>());
             if (tvHomeStoriesEmpty != null) tvHomeStoriesEmpty.setVisibility(View.VISIBLE);
             return;
         }
         SupabaseClient.getInstance().createStoryService()
-                .listStories(null, null, null, 1, 3)
+                .listStories(null, null, null, 1, 5)
                 .enqueue(new Callback<JsonObject>() {
                     @Override
                     public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
@@ -1023,51 +1073,6 @@ public class HomeFragment extends Fragment implements KostAdapter.OnKostClickLis
                         if (isAdded() && tvHomeStoriesEmpty != null && homeStoryAdapter.getItemCount() == 0) {
                             tvHomeStoriesEmpty.setVisibility(View.VISIBLE);
                         }
-                    }
-                });
-    }
-
-    private void publishQuickHomeStory() {
-        if (!AuthPrompt.require(requireContext(), "Masuk untuk membagikan cerita anak kost.")) return;
-        if (etHomeStoryContent == null || btnHomeStoryPost == null) return;
-        String text = etHomeStoryContent.getText().toString().trim();
-        if (text.length() < 3) {
-            Toast.makeText(requireContext(), "Tuliskan cerita minimal 3 karakter.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        JsonObject body = new JsonObject();
-        body.addProperty("content", text);
-        body.addProperty("category", "SEHARI_HARI");
-        String city = userLocationManager.getActiveCity();
-        if (city != null && !city.trim().isEmpty()) {
-            body.addProperty("area_tag", city.trim());
-        }
-
-        btnHomeStoryPost.setEnabled(false);
-        btnHomeStoryPost.setText("Mengirim...");
-        SupabaseClient.getInstance().createStoryService().createStory(body)
-                .enqueue(new Callback<JsonObject>() {
-                    @Override
-                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
-                        if (!isAdded()) return;
-                        btnHomeStoryPost.setEnabled(true);
-                        btnHomeStoryPost.setText("Bagikan");
-                        if (!response.isSuccessful() || response.body() == null || !response.body().has("data")) {
-                            Toast.makeText(requireContext(), "Gagal membagikan cerita.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        etHomeStoryContent.setText("");
-                        homeStoryAdapter.prependStory(response.body().getAsJsonObject("data"));
-                        if (tvHomeStoriesEmpty != null) tvHomeStoriesEmpty.setVisibility(View.GONE);
-                        Toast.makeText(requireContext(), "Cerita dibagikan ke beranda!", Toast.LENGTH_SHORT).show();
-                    }
-
-                    @Override
-                    public void onFailure(Call<JsonObject> call, Throwable t) {
-                        if (!isAdded()) return;
-                        btnHomeStoryPost.setEnabled(true);
-                        btnHomeStoryPost.setText("Bagikan");
-                        Toast.makeText(requireContext(), "Koneksi bermasalah.", Toast.LENGTH_SHORT).show();
                     }
                 });
     }
