@@ -394,21 +394,31 @@ def test_recovery_redirect_is_allowlisted(monkeypatch) -> None:
     assert response.status_code == 422
 
 
-def test_google_authorization_redirect_uses_configured_supabase_project(monkeypatch) -> None:
-    from app.config import Settings, get_settings
+def test_google_authorization_redirect_uses_mobile_google_portal(monkeypatch) -> None:
+    from app.config import Settings
 
     monkeypatch.setattr(
         auth_routes,
         "get_settings",
         lambda: Settings(
-            supabase_db_url="https://example.supabase.co", supabase_db_key="anon-test-key"
+            public_site_url="https://carikostkita.my.id",
+            supabase_db_url="https://example.supabase.co",
+            supabase_db_key="anon-test-key",
         ),
     )
     response = TestClient(app).get("/api/v1/auth/authorize", follow_redirects=False)
 
     assert response.status_code == 307
-    assert response.headers["location"].startswith("https://example.supabase.co/auth/v1/authorize?")
+    assert response.headers["location"].startswith("https://carikostkita.my.id/auth/mobile-google?")
     assert "redirect_to=carikostkita%3A%2F%2Flogin-callback" in response.headers["location"]
+
+
+def test_google_authorization_rejects_untrusted_redirect() -> None:
+    response = TestClient(app).get(
+        "/api/v1/auth/authorize?redirect_to=https%3A%2F%2Fevil.example",
+        follow_redirects=False,
+    )
+    assert response.status_code == 422
 
 
 def test_admin_role_mapping_uses_only_trusted_database_role() -> None:

@@ -596,41 +596,27 @@ async def google_token(
         )
 
 
+def _is_allowed_mobile_oauth_redirect(redirect_to: str | None) -> bool:
+    if not redirect_to or not redirect_to.strip():
+        return True
+    parsed = urlparse(redirect_to.strip())
+    return parsed.scheme == "carikostkita" and parsed.netloc == "login-callback"
+
+
 @router.get("/authorize")
 async def authorize_google(
     provider: str = Query(default="google", max_length=32),
     redirect_to: str = Query(default="carikostkita://login-callback", max_length=256),
 ) -> Response:
-    html_content = """<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <title>Login Google - CariKostKita</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; min-height: 85vh; margin: 0; background: #F8F6F0; color: #1E1E1E; padding: 20px; }
-    .card { background: #fff; border: 1px solid #E5E0D4; border-radius: 16px; padding: 32px 24px; max-width: 420px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
-    .logo { font-size: 24px; font-weight: 800; color: #6D0808; margin-bottom: 8px; }
-    .desc { font-size: 14px; color: #666; line-height: 1.5; margin-bottom: 24px; }
-    .btn { display: block; background: #6D0808; color: #fff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 700; margin-bottom: 12px; }
-    .info { font-size: 12px; color: #888; background: #fdf8f0; border: 1px dashed #d6b88d; padding: 10px; border-radius: 8px; text-align: left; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="logo">CariKostKita</div>
-    <h3 style="margin-top:0;">Autentikasi Akun</h3>
-    <p class="desc">Aplikasi kini menggunakan server mandiri VPS. Untuk masuk ke akun CariKostKita, silakan gunakan <strong>Email & Password</strong> langsung di aplikasi.</p>
-    <a href="carikostkita://login" class="btn">Kembali ke Aplikasi</a>
-    <div class="info">
-      <strong>Catatan Pengaturan Google:</strong><br>
-      Untuk mengaktifkan tombol Google Sign-In SDK, daftarkan SHA-1 aplikasi di Google Cloud Console:<br>
-      <code>20:95:45:fe:0d:65:55:b0:08:c2:c4:93:9a:60:8d:e6:81:14:1b:df</code>
-    </div>
-  </div>
-</body>
-</html>"""
-    return HTMLResponse(content=html_content)
+    if provider.strip().lower() != "google":
+        raise HTTPException(status_code=422, detail="Provider OAuth tidak didukung.")
+    if not _is_allowed_mobile_oauth_redirect(redirect_to):
+        raise HTTPException(status_code=422, detail="URL redirect otorisasi tidak diizinkan.")
+
+    safe_redirect = redirect_to.strip() or "carikostkita://login-callback"
+    site_url = get_settings().public_site_url.rstrip("/")
+    query = urlencode({"provider": "google", "redirect_to": safe_redirect})
+    return RedirectResponse(url=f"{site_url}/auth/mobile-google?{query}", status_code=307)
 
 
 def _is_allowed_recovery_redirect(redirect_to: str | None) -> bool:

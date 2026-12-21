@@ -86,16 +86,19 @@ export function GoogleSignInButton({
   disabled = false,
   onSuccess,
   onError,
+  onCredential,
 }: {
   mode?: 'signin' | 'signup';
   disabled?: boolean;
-  onSuccess: (user: SessionUser) => void;
+  onSuccess?: (user: SessionUser) => void;
   onError?: (message: string) => void;
+  onCredential?: (idToken: string) => Promise<void> | void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLDivElement | null>(null);
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
+  const onCredentialRef = useRef(onCredential);
   const verifyingRef = useRef(false);
   const lastRenderedWidthRef = useRef(0);
 
@@ -105,6 +108,7 @@ export function GoogleSignInButton({
 
   onSuccessRef.current = onSuccess;
   onErrorRef.current = onError;
+  onCredentialRef.current = onCredential;
 
   useEffect(() => {
     let cancelled = false;
@@ -121,6 +125,10 @@ export function GoogleSignInButton({
       verifyingRef.current = true;
       setVerifying(true);
       try {
+        if (onCredentialRef.current) {
+          await onCredentialRef.current(credential);
+          return;
+        }
         const res = await fetch('/api/auth/google', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -134,7 +142,7 @@ export function GoogleSignInButton({
           );
           return;
         }
-        onSuccessRef.current(json.user as SessionUser);
+        onSuccessRef.current?.(json.user as SessionUser);
       } catch {
         onErrorRef.current?.('Koneksi ke server autentikasi Google gagal.');
       } finally {
