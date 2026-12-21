@@ -112,6 +112,72 @@ class RoommatePostCreate(BaseModel):
     room_type: str | None = Field(default=None, max_length=100)
     description: str = Field(min_length=10, max_length=1000)
     contact_whatsapp: str = Field(min_length=8, max_length=20)
+    sleep_schedule: Literal["EARLY", "FLEXIBLE", "NIGHT"] | None = None
+    cleanliness_level: int | None = Field(default=None, ge=1, le=5)
+    smoking_preference: Literal["NO_SMOKING", "OUTDOOR_ONLY", "FLEXIBLE"] | None = None
+    guest_preference: Literal["RARELY", "WITH_NOTICE", "FLEXIBLE"] | None = None
+
+
+class RoommateGroupCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=100)
+    target_area: str | None = Field(default=None, max_length=150)
+    monthly_rent_estimate: int = Field(ge=0, le=100000000)
+    max_members: int = Field(default=2, ge=2, le=6)
+    kost_id: int | None = Field(default=None, ge=1)
+
+
+class RoommateGroupJoin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    invite_code: str = Field(min_length=6, max_length=32)
+
+
+def _compatibility_score(my_post: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
+    """Return an explainable score using only values both people supplied."""
+    factors: list[dict[str, Any]] = []
+
+    def add_factor(label: str, left: Any, right: Any, weight: int, *, numeric: bool = False) -> None:
+        if left in (None, "") or right in (None, ""):
+            return
+        if numeric:
+            matched = abs(int(left) - int(right)) <= 1
+        else:
+            matched = str(left).strip().lower() == str(right).strip().lower()
+        factors.append({"factor": label, "matched": matched, "weight": weight})
+
+    add_factor("Preferensi gender", my_post.get("gender"), candidate.get("gender"), 25)
+    add_factor("Kampus", my_post.get("campus"), candidate.get("campus"), 20)
+    my_budget, candidate_budget = my_post.get("budget"), candidate.get("budget")
+    if my_budget and candidate_budget:
+        difference = abs(int(my_budget) - int(candidate_budget)) / max(int(my_budget), int(candidate_budget))
+        factors.append({"factor": "Kisaran budget", "matched": difference <= 0.20, "weight": 20})
+    add_factor("Jam istirahat", my_post.get("sleep_schedule"), candidate.get("sleep_schedule"), 15)
+    add_factor("Kebersihan", my_post.get("cleanliness_level"), candidate.get("cleanliness_level"), 10, numeric=True)
+    add_factor("Merokok", my_post.get("smoking_preference"), candidate.get("smoking_preference"), 5)
+    add_factor("Tamu", my_post.get("guest_preference"), candidate.get("guest_preference"), 5)
+    total_weight = sum(item["weight"] for item in factors)
+    score = round(sum(item["weight"] for item in factors if item["matched"]) * 100 / total_weight) if total_weight else None
+    return {"score": score, "compared_factors": factors, "message": "Lengkapi preferensi gaya hidup pada kedua profil untuk skor yang lebih akurat." if total_weight < 100 else None}
+
+
+def _group_view(group: dict[str, Any], member_count: int) -> dict[str, Any]:
+    result = dict(group)
+    result["member_count"] = member_count
+    rent = float(group.get("monthly_rent_estimate") or 0)
+    result["estimated_share_per_member"] = round(rent / member_count, 2) if member_count else rent
+    return result
+
+
+def _member_counts(db: Any, group_ids: list[int]) -> dict[int, int]:
+    if not group_ids:
+        return {}
+    rows = db.table("roommate_group_members").select("group_id").in_("group_id", group_ids).execute().data or []
+    counts: dict[int, int] = {}
+    for row in rows:
+        group_id = int(row["group_id"])
+        counts[group_id] = counts.get(group_id, 0) + 1
+    return counts
 
 
 @router.get("")
@@ -178,6 +244,84 @@ def list_roommates(
     }
 
 
+@router.get("/matches/{post_id}")
+def get_compatibility(
+    post_id: str,
+    context: AuthenticatedContext = Depends(get_authenticated_context),
+) -> dict[str, Any]:
+    """Compare a candidate with the caller's latest roommate profile."""
+    user_id = get_app_user_id(context)
+    try:
+        db = context.database
+        mine = db.table("roommate_posts").select("*").eq("user_id", user_id).eq("is_available", True).order("created_at", desc=True).limit(1).execute().data or []
+        candidate = db.table("roommate_posts").select("*").eq("id", post_id).eq("is_available", True).limit(1).execute().data or []
+    except Exception as exc:
+        logger.warning("roommate compatibility lookup failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Skor kecocokan sementara tidak tersedia.") from exc
+    if not mine:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Buat iklan roommate Anda terlebih dahulu untuk melihat kecocokan.")
+    if not candidate:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Roommate post not found.")
+    return {"data": {"post_id": post_id, **_compatibility_score(mine[0], candidate[0])}}
+
+
+@router.get("/groups/mine")
+def list_my_groups(context: AuthenticatedContext = Depends(get_authenticated_context)) -> dict[str, Any]:
+    user_id = get_app_user_id(context)
+    try:
+        db = context.database
+        memberships = db.table("roommate_group_members").select("group_id,role").eq("user_id", user_id).execute().data or []
+        group_ids = [int(row["group_id"]) for row in memberships]
+        if not group_ids:
+            return {"data": []}
+        groups = db.table("roommate_groups").select("*").in_("id", group_ids).order("created_at", desc=True).execute().data or []
+        counts = _member_counts(db, group_ids)
+        roles = {int(row["group_id"]): row["role"] for row in memberships}
+        return {"data": [{**_group_view(group, counts.get(int(group["id"]), 0)), "my_role": roles.get(int(group["id"]))} for group in groups]}
+    except Exception as exc:
+        logger.warning("roommate group lookup failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Grup patungan sementara tidak tersedia.") from exc
+
+
+@router.post("/groups", status_code=status.HTTP_201_CREATED)
+def create_group(
+    group: RoommateGroupCreate,
+    context: AuthenticatedContext = Depends(get_authenticated_context),
+) -> dict[str, Any]:
+    get_app_user_id(context)  # validates identity; RPC derives it again in PostgreSQL.
+    try:
+        result = context.database.rpc("create_roommate_group", {
+            "p_name": group.name.strip(), "p_target_area": (group.target_area or "").strip(),
+            "p_monthly_rent_estimate": group.monthly_rent_estimate, "p_max_members": group.max_members,
+            "p_kost_id": group.kost_id,
+        }).execute().data
+        created = result[0] if isinstance(result, list) else result
+        return {"message": "Grup patungan berhasil dibuat.", "data": _group_view(created, 1)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("roommate group creation failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Grup tidak dapat dibuat. Periksa data dan coba lagi.") from exc
+
+
+@router.post("/groups/join")
+def join_group(
+    payload: RoommateGroupJoin,
+    context: AuthenticatedContext = Depends(get_authenticated_context),
+) -> dict[str, Any]:
+    get_app_user_id(context)
+    try:
+        result = context.database.rpc("join_roommate_group", {"p_invite_code": payload.invite_code.strip()}).execute().data
+        group = result[0] if isinstance(result, list) else result
+        counts = _member_counts(context.database, [int(group["id"])])
+        return {"message": "Anda sudah bergabung ke grup patungan.", "data": _group_view(group, counts.get(int(group["id"]), 0))}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.info("roommate group join failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Kode undangan tidak valid atau grup sudah penuh.") from exc
+
+
 @router.get("/{post_id}")
 def get_roommate(post_id: str) -> dict[str, Any]:
     """Get detail of a single roommate post."""
@@ -218,6 +362,10 @@ def create_roommate(
         "room_type": (post.room_type or "").strip(),
         "description": post.description.strip(),
         "contact_whatsapp": clean_wa,
+        "sleep_schedule": post.sleep_schedule,
+        "cleanliness_level": post.cleanliness_level,
+        "smoking_preference": post.smoking_preference,
+        "guest_preference": post.guest_preference,
         "is_available": True,
         "created_at": now,
     }
