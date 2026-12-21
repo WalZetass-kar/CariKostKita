@@ -135,6 +135,20 @@
             </LinearLayout>
         </HorizontalScrollView>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_roommate_groups"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:text="Grup Patungan"
+            android:textColor="@color/primary"
+            android:textSize="12sp"
+            app:cornerRadius="21dp"
+            app:strokeColor="@color/primary" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">

@@ -21,8 +21,11 @@ import java.util.List;
 
 public class RoommateAdapter extends RecyclerView.Adapter<RoommateAdapter.ViewHolder> {
 
+    public interface CompatibilityListener { void onCheck(RoommatePost post, MaterialButton button); }
+
     private final Context context;
     private final List<RoommatePost> list = new ArrayList<>();
+    private CompatibilityListener compatibilityListener;
 
     public RoommateAdapter(Context context) {
         this.context = context;
@@ -35,6 +38,8 @@ public class RoommateAdapter extends RecyclerView.Adapter<RoommateAdapter.ViewHo
         }
         notifyDataSetChanged();
     }
+
+    public void setCompatibilityListener(CompatibilityListener listener) { compatibilityListener = listener; }
 
     @NonNull
     @Override
@@ -66,6 +71,7 @@ public class RoommateAdapter extends RecyclerView.Adapter<RoommateAdapter.ViewHo
         private final TextView tvBudget;
         private final MaterialButton btnContactWa;
         private final MaterialButton btnShare;
+        private final MaterialButton btnCompatibility;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -80,6 +86,7 @@ public class RoommateAdapter extends RecyclerView.Adapter<RoommateAdapter.ViewHo
             tvBudget = itemView.findViewById(R.id.tv_roommate_budget);
             btnContactWa = itemView.findViewById(R.id.btn_contact_wa);
             btnShare = itemView.findViewById(R.id.btn_share_roommate);
+            btnCompatibility = itemView.findViewById(R.id.btn_roommate_compatibility);
         }
 
         void bind(RoommatePost item) {
@@ -125,6 +132,10 @@ public class RoommateAdapter extends RecyclerView.Adapter<RoommateAdapter.ViewHo
 
             // Budget
             tvBudget.setText(item.getFormattedBudget());
+            btnCompatibility.setText("Cek cocok");
+            btnCompatibility.setOnClickListener(v -> {
+                if (compatibilityListener != null) compatibilityListener.onCheck(item, btnCompatibility);
+            });
 
             // WhatsApp Action
             btnContactWa.setOnClickListener(v -> {

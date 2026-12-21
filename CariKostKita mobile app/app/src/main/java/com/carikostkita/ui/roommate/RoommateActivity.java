@@ -5,16 +5,20 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.carikostkita.R;
 import com.carikostkita.data.model.RoommatePost;
+import com.carikostkita.data.model.RoommateGroup;
 import com.carikostkita.data.repository.DataCallback;
 import com.carikostkita.data.repository.RoommateRepository;
 import com.carikostkita.ui.adapter.RoommateAdapter;
@@ -75,6 +79,12 @@ public class RoommateActivity extends AppCompatActivity {
         // Setup RecyclerView
         rvRoommates.setLayoutManager(new LinearLayoutManager(this));
         adapter = new RoommateAdapter(this);
+        adapter.setCompatibilityListener((post, button) -> repository.getCompatibility(post.getId(), new DataCallback<Integer>() {
+            @Override public void onSuccess(Integer score) {
+                button.setText(score != null && score >= 0 ? score + "% cocok" : "Lengkapi profil");
+            }
+            @Override public void onError(String message) { Toast.makeText(RoommateActivity.this, message, Toast.LENGTH_SHORT).show(); }
+        }));
         rvRoommates.setAdapter(adapter);
 
         // Setup filter clicks
@@ -88,6 +98,7 @@ public class RoommateActivity extends AppCompatActivity {
         };
         fabAdd.setOnClickListener(openPostAction);
         findViewById(R.id.btn_roommate_empty_post).setOnClickListener(openPostAction);
+        findViewById(R.id.btn_roommate_groups).setOnClickListener(v -> showGroupsDialog());
 
         loadRoommates(true);
     }
@@ -160,5 +171,50 @@ public class RoommateActivity extends AppCompatActivity {
                 Toast.makeText(RoommateActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private EditText groupField(String hint, int inputType) {
+        EditText field = new EditText(this);
+        field.setHint(hint); field.setInputType(inputType);
+        field.setPadding(28, 16, 28, 16);
+        return field;
+    }
+
+    private void showGroupsDialog() {
+        repository.getMyGroups(new DataCallback<List<RoommateGroup>>() {
+            @Override public void onSuccess(List<RoommateGroup> groups) {
+                StringBuilder text = new StringBuilder();
+                if (groups == null || groups.isEmpty()) text.append("Belum ada grup patungan. Buat grup atau gabung dengan kode undangan.");
+                else for (RoommateGroup group : groups) text.append(group.getName()).append(" · ").append(group.getMemberCount()).append("/").append(group.getMaxMembers()).append(" anggota\nKode: ").append(group.getInviteCode()).append("\nPatungan: Rp ").append(Math.round(group.getEstimatedSharePerMember())).append(" / orang\n\n");
+                new AlertDialog.Builder(RoommateActivity.this).setTitle("Grup Patungan Saya").setMessage(text.toString())
+                        .setNegativeButton("Gabung kode", (d, w) -> showJoinDialog()).setNeutralButton("Buat grup", (d, w) -> showCreateGroupDialog()).setPositiveButton("Tutup", null).show();
+            }
+            @Override public void onError(String message) { Toast.makeText(RoommateActivity.this, message, Toast.LENGTH_SHORT).show(); }
+        });
+    }
+
+    private void showJoinDialog() {
+        EditText code = groupField("Kode undangan", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        new AlertDialog.Builder(this).setTitle("Gabung Grup Patungan").setView(code).setNegativeButton("Batal", null).setPositiveButton("Gabung", (d, w) -> repository.joinGroup(code.getText().toString().trim(), new DataCallback<RoommateGroup>() {
+            @Override public void onSuccess(RoommateGroup data) { Toast.makeText(RoommateActivity.this, "Berhasil bergabung ke " + data.getName(), Toast.LENGTH_LONG).show(); }
+            @Override public void onError(String message) { Toast.makeText(RoommateActivity.this, message, Toast.LENGTH_SHORT).show(); }
+        })).show();
+    }
+
+    private void showCreateGroupDialog() {
+        LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(42, 12, 42, 0);
+        EditText name = groupField("Nama grup", android.text.InputType.TYPE_CLASS_TEXT);
+        EditText area = groupField("Target area (opsional)", android.text.InputType.TYPE_CLASS_TEXT);
+        EditText rent = groupField("Estimasi sewa per bulan (Rp)", android.text.InputType.TYPE_CLASS_NUMBER);
+        EditText capacity = groupField("Jumlah anggota 2 sampai 6", android.text.InputType.TYPE_CLASS_NUMBER); capacity.setText("2");
+        form.addView(name); form.addView(area); form.addView(rent); form.addView(capacity);
+        new AlertDialog.Builder(this).setTitle("Buat Grup Patungan").setView(form).setNegativeButton("Batal", null).setPositiveButton("Buat", (d, w) -> {
+            try {
+                repository.createGroup(name.getText().toString().trim(), area.getText().toString().trim(), Integer.parseInt(rent.getText().toString()), Integer.parseInt(capacity.getText().toString()), new DataCallback<RoommateGroup>() {
+                    @Override public void onSuccess(RoommateGroup data) { Toast.makeText(RoommateActivity.this, "Grup dibuat. Kode: " + data.getInviteCode(), Toast.LENGTH_LONG).show(); }
+                    @Override public void onError(String message) { Toast.makeText(RoommateActivity.this, message, Toast.LENGTH_SHORT).show(); }
+                });
+            } catch (NumberFormatException e) { Toast.makeText(RoommateActivity.this, "Masukkan nominal dan jumlah anggota yang valid.", Toast.LENGTH_SHORT).show(); }
+        }).show();
     }
 }

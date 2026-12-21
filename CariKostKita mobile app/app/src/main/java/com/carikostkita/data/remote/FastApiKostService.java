@@ -5,6 +5,9 @@ import com.carikostkita.data.remote.dto.KostDetailResponse;
 import com.carikostkita.data.remote.dto.KostListResponse;
 import com.carikostkita.data.remote.dto.RoommateListResponse;
 import com.carikostkita.data.remote.dto.RoommateResponse;
+import com.carikostkita.data.remote.dto.RoommateGroupRequest;
+import com.carikostkita.data.remote.dto.RoommateGroupResponse;
+import com.carikostkita.data.remote.dto.RoommateJoinRequest;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -59,4 +62,16 @@ public interface FastApiKostService {
 
     @POST("api/v1/roommates")
     Call<RoommateResponse> createRoommate(@Body RoommatePost post);
+
+    @GET("api/v1/roommates/groups/mine")
+    Call<RoommateGroupResponse.ListResponse> listMyRoommateGroups();
+
+    @POST("api/v1/roommates/groups")
+    Call<RoommateGroupResponse> createRoommateGroup(@Body RoommateGroupRequest request);
+
+    @POST("api/v1/roommates/groups/join")
+    Call<RoommateGroupResponse> joinRoommateGroup(@Body RoommateJoinRequest request);
+
+    @GET("api/v1/roommates/matches/{id}")
+    Call<com.google.gson.JsonObject> roommateCompatibility(@Path("id") String id);
 }
