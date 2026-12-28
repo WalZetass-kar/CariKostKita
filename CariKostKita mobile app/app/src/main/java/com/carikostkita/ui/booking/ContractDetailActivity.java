@@ -328,8 +328,12 @@ public class ContractDetailActivity extends AppCompatActivity {
             }
         }
 
-        sectionOwnerActions.setVisibility(isOwner && pendingRenewalId > 0 ? View.VISIBLE : View.GONE);
-        btnIssueDraft.setVisibility(View.GONE);
+        boolean canOwnerEditDraft = isOwner && ("DRAFT".equals(status) || "MENUNGGU_TTD_PENGHUNI".equals(status));
+        sectionOwnerActions.setVisibility(isOwner && (pendingRenewalId > 0 || canOwnerEditDraft) ? View.VISIBLE : View.GONE);
+        btnIssueDraft.setVisibility(canOwnerEditDraft ? View.VISIBLE : View.GONE);
+        if (canOwnerEditDraft) {
+            btnIssueDraft.setText("Perbarui Draf & Tata Tertib");
+        }
         sectionOwnerRenewal.setVisibility(isOwner && pendingRenewalId > 0 ? View.VISIBLE : View.GONE);
     }
 

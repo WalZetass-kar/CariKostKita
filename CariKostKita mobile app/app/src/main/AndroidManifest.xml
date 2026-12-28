@@ -157,6 +157,23 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.booking.OwnerContractListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.admin.OwnerLedgerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.recommend.SmartRecommendationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.recommend.WaitlistActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.roommate.RoommateActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

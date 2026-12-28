@@ -66,6 +66,11 @@ public class SurveyListActivity extends AppCompatActivity {
         PageHeader.bind(findViewById(android.R.id.content), "Jadwal Survei",
                 asOwner ? "Konfirmasi kunjungan calon penyewa" : "Kunjungan kost yang kamu ajukan");
         findViewById(R.id.btn_survey_back).setOnClickListener(v -> finish());
+        MaterialButton scanQrBtn = findViewById(R.id.btn_survey_scan_qr);
+        if (scanQrBtn != null) {
+            scanQrBtn.setVisibility(asOwner ? View.VISIBLE : View.GONE);
+            scanQrBtn.setOnClickListener(v -> scanCheckIn());
+        }
         MaterialButton manageSlots = findViewById(R.id.btn_survey_manage_slots);
         manageSlots.setVisibility(asOwner ? View.VISIBLE : View.GONE);
         manageSlots.setOnClickListener(v -> manageSurveySlots());
@@ -323,31 +328,54 @@ public class SurveyListActivity extends AppCompatActivity {
         }
     }
 
+    private void submitCheckInToken(String token) {
+        if (token == null || token.trim().isEmpty()) {
+            Toast.makeText(this, "Token QR survei tidak boleh kosong.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        repo.checkIn(token.trim(), new DataCallback<Boolean>() {
+            @Override public void onSuccess(Boolean ok) {
+                Toast.makeText(SurveyListActivity.this, "Check-in survei berhasil diverifikasi.", Toast.LENGTH_SHORT).show();
+                load();
+            }
+            @Override public void onError(String message) {
+                AppDialogHelper.showError(SurveyListActivity.this, "Check-In Gagal", message);
+            }
+        });
+    }
+
+    private void showManualCheckInDialog() {
+        AppDialogHelper.showInput(
+                this,
+                "Check-In Token QR Survei",
+                "Kamera QR tidak tersedia di perangkat ini. Masukkan kode tiket QR calon penyewa secara manual.",
+                "Contoh: SRV-XXXX-XXXX",
+                "",
+                "Verifikasi",
+                this::submitCheckInToken);
+    }
+
     private void scanCheckIn() {
-        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .enableAutoZoom()
-                .build();
-        GmsBarcodeScanner scanner = GmsBarcodeScanning.getClient(this, options);
-        scanner.startScan()
-                .addOnSuccessListener(barcode -> {
-                    String token = barcode.getRawValue();
-                    if (token == null || token.trim().isEmpty()) {
-                        Toast.makeText(this, "QR tidak memuat tiket survei", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    repo.checkIn(token.trim(), new DataCallback<Boolean>() {
-                        @Override public void onSuccess(Boolean ok) {
-                            Toast.makeText(SurveyListActivity.this, "Check-in survei berhasil", Toast.LENGTH_SHORT).show();
-                            load();
+        try {
+            GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build();
+            GmsBarcodeScanner scanner = GmsBarcodeScanning.getClient(this, options);
+            scanner.startScan()
+                    .addOnSuccessListener(barcode -> {
+                        String token = barcode.getRawValue();
+                        if (token == null || token.trim().isEmpty()) {
+                            Toast.makeText(this, "QR tidak memuat tiket survei", Toast.LENGTH_SHORT).show();
+                            return;
                         }
-                        @Override public void onError(String message) {
-                            AppDialogHelper.showError(SurveyListActivity.this, "Check-In Gagal", message);
-                        }
-                    });
-                })
-                .addOnCanceledListener(() -> { })
-                .addOnFailureListener(error -> AppDialogHelper.showError(this, "Pemindai QR Tidak Tersedia", "Tidak dapat membuka pemindai QR. Coba lagi atau gunakan tiket web."));
+                        submitCheckInToken(token);
+                    })
+                    .addOnCanceledListener(() -> { })
+                    .addOnFailureListener(error -> showManualCheckInDialog());
+        } catch (Exception ignored) {
+            showManualCheckInDialog();
+        }
     }
 
     private void askReason(SurveyRequest s, String status) {

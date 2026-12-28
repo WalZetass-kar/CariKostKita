@@ -265,6 +265,12 @@ public class ProfileFragment extends Fragment {
         com.carikostkita.util.SettingRowBinder.bind(requireView().findViewById(R.id.item_living_cost_calculator), R.drawable.ic_bolt,
                 "Kalkulator Biaya Hidup", "Hitung estimasi sewa, utilitas & ongkos ke kampus",
                 v -> startActivity(new Intent(requireContext(), com.carikostkita.ui.utility.LivingCostCalculatorActivity.class)));
+        com.carikostkita.util.SettingRowBinder.bind(requireView().findViewById(R.id.item_smart_recommendation), R.drawable.ic_sparkle,
+                "Rekomendasi Kost Cerdas", "Hitung skor kecocokan bobot harga, jarak & fasilitas",
+                v -> startActivity(new Intent(requireContext(), com.carikostkita.ui.recommend.SmartRecommendationActivity.class)));
+        com.carikostkita.util.SettingRowBinder.bind(requireView().findViewById(R.id.item_my_waitlist), R.drawable.ic_clock,
+                "Daftar Waitlist Saya", "Pantau antrean kost penuh & notifikasi tersedia",
+                v -> startActivity(new Intent(requireContext(), com.carikostkita.ui.recommend.WaitlistActivity.class)));
         com.carikostkita.util.SettingRowBinder.bind(itemChangePassword, R.drawable.ic_lock,
                 "Ganti Kata Sandi", "Jaga akunmu tetap aman", null);
         com.carikostkita.util.SettingRowBinder.bindToggle(itemNotificationSettings, R.drawable.ic_bell,

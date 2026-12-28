@@ -14,6 +14,7 @@ import retrofit2.http.Body;
 import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 
@@ -65,6 +66,15 @@ public interface FastApiKostService {
     @POST("api/v1/roommates")
     Call<RoommateResponse> createRoommate(@Body RoommatePost post);
 
+    @GET("api/v1/recommendations/campuses")
+    Call<JsonObject> listRecommendationCampuses();
+
+    @GET("api/v1/recommendations/preferences")
+    Call<JsonObject> getSearchPreferences();
+
+    @PUT("api/v1/recommendations/preferences")
+    Call<JsonObject> updateSearchPreferences(@Body JsonObject payload);
+
     @POST("api/v1/recommendations/score")
     Call<JsonObject> scoreRecommendations(@Body JsonObject payload);
 
@@ -76,6 +86,9 @@ public interface FastApiKostService {
 
     @POST("api/v1/waitlists")
     Call<JsonObject> joinWaitlist(@Body JsonObject payload);
+
+    @GET("api/v1/waitlists/my")
+    Call<JsonObject> listMyWaitlists();
 
     @GET("api/v1/waitlists/status/{kostId}")
     Call<JsonObject> getWaitlistStatus(@Path("kostId") String kostId);

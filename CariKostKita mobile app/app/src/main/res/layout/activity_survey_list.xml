@@ -25,6 +25,18 @@
             android:tint="@color/white" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_survey_scan_qr"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="136dp"
+            android:text="Scan QR"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_survey_manage_slots"
             android:layout_width="wrap_content"
             android:layout_height="40dp"

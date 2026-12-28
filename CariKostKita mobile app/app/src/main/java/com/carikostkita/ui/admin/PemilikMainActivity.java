@@ -336,6 +336,12 @@ public class PemilikMainActivity extends AppCompatActivity implements
                     i.putExtra(com.carikostkita.ui.booking.BookingListActivity.EXTRA_SCOPE, "owner");
                     startActivity(i);
                 });
+        com.carikostkita.util.SettingRowBinder.bind(findViewById(R.id.item_pemilik_contracts), R.drawable.ic_info,
+                "Kontrak Sewa (E-Contract)", "Kelola draf kontrak, perpanjangan & pengingat jatuh tempo",
+                v -> startActivity(new Intent(this, com.carikostkita.ui.booking.OwnerContractListActivity.class)));
+        com.carikostkita.util.SettingRowBinder.bind(findViewById(R.id.item_pemilik_ledger), R.drawable.ic_activity,
+                "Pembukuan & Ekspor Laporan", "Arus kas, pengeluaran, ekspor CSV & cetak PDF",
+                v -> startActivity(new Intent(this, OwnerLedgerActivity.class)));
         com.carikostkita.util.SettingRowBinder.bind(findViewById(R.id.item_pemilik_utility_fees), R.drawable.ic_bolt,
                 "Komponen Utilitas & Halte TMP", "Atur rincian biaya utilitas & sinkronkan lokasi sekitar",
                 v -> startActivity(new Intent(this, com.carikostkita.ui.utility.OwnerUtilityFeesActivity.class)));
@@ -1137,13 +1143,13 @@ public class PemilikMainActivity extends AppCompatActivity implements
                         View row = getLayoutInflater().inflate(R.layout.item_setting_row, container, false);
                         String sub = "Masuk " + com.carikostkita.util.FormatUtil.formatRupiah((long) income)
                                 + " · Keluar " + com.carikostkita.util.FormatUtil.formatRupiah((long) expense)
-                                + " (Ketuk untuk catat pengeluaran)";
+                                + " (Ketuk untuk pembukuan & ekspor CSV/PDF)";
                         com.carikostkita.util.SettingRowBinder.bind(
                                 row,
                                 R.drawable.ic_activity,
                                 "Laba Bersih: " + com.carikostkita.util.FormatUtil.formatRupiah((long) net),
                                 sub,
-                                v -> showAddExpenseDialog(d.getAsJsonArray("per_kost_breakdown"))
+                                v -> startActivity(new Intent(PemilikMainActivity.this, OwnerLedgerActivity.class))
                         );
                         container.addView(row, 0);
                     }
