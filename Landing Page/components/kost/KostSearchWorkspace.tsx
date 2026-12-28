@@ -683,7 +683,7 @@ export function KostSearchWorkspace({
           </button>
 
           <Link
-            href="/rekomendasi"
+            href={basePath.startsWith('/app') ? '/app/rekomendasi' : '/rekomendasi'}
             className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E8C589] bg-[#FCFAF5] px-3.5 text-xs font-extrabold text-[#790F13] hover:bg-[#E8C589]/30 transition"
           >
             <Sparkles className="h-4 w-4" />

@@ -66,7 +66,7 @@ export default function AppWaitlistPage() {
           </p>
         </div>
         <Link
-          href="/rekomendasi"
+          href="/app/rekomendasi"
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#790F13]/30 bg-[#FDF2F2] px-4 py-2 text-xs font-extrabold text-[#790F13] hover:bg-[#790F13] hover:text-white transition"
         >
           <BellRing className="h-4 w-4" />

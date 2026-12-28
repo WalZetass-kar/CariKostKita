@@ -241,6 +241,7 @@ export function PortalShell({
       items: [
         { href: '/app', label: 'Beranda', icon: Home },
         { href: '/app/cari', label: 'Cari Kost', icon: Search },
+        { href: '/app/rekomendasi', label: 'Rekomendasi Cerdas', icon: Compass },
         { href: '/app/asisten', label: 'Asisten AI', icon: Sparkles },
         { href: '/app/kalkulator', label: 'Kalkulator Biaya Hidup', icon: Calculator },
         { href: '/app/favorit', label: 'Favorit', icon: Heart },
