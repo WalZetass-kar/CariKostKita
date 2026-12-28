@@ -73,13 +73,7 @@ public class SmartRecommendationActivity extends AppCompatActivity {
         kostService = SupabaseClient.getInstance().createKostService();
         sessionManager = new SessionManager(this);
 
-        Toolbar toolbar = findViewById(R.id.toolbar_smart_rec);
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("Rekomendasi Kost Cerdas");
-        }
-        toolbar.setNavigationOnClickListener(v -> finish());
+        findViewById(R.id.btn_smart_rec_back).setOnClickListener(v -> finish());
 
         swipeRefresh = findViewById(R.id.swipe_smart_rec);
         spCampus = findViewById(R.id.sp_rec_campus);
@@ -366,9 +360,9 @@ public class SmartRecommendationActivity extends AppCompatActivity {
         MaterialCardView card = new MaterialCardView(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = (int) (12 * d);
+        lp.bottomMargin = (int) (14 * d);
         card.setLayoutParams(lp);
-        card.setRadius(14 * d);
+        card.setRadius(18 * d);
         card.setCardElevation(0f);
         card.setStrokeWidth((int) d);
         card.setStrokeColor(ContextCompat.getColor(this, R.color.border));
@@ -376,7 +370,7 @@ public class SmartRecommendationActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 
         String kostId = getStr(item, "id", "");
         String name = getStr(item, "nama_kost", getStr(item, "name", "Kost #" + kostId));
@@ -388,9 +382,23 @@ public class SmartRecommendationActivity extends AppCompatActivity {
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView tvRank = new TextView(this);
+        tvRank.setText("#" + rank);
+        tvRank.setTextColor(ContextCompat.getColor(this, R.color.accent_gold_ink));
+        tvRank.setTextSize(12f);
+        tvRank.setTypeface(null, Typeface.BOLD);
+        tvRank.setBackgroundResource(R.drawable.bg_badge_gold);
+        tvRank.setPadding((int) (9 * d), (int) (4 * d), (int) (9 * d), (int) (4 * d));
+        header.addView(tvRank);
+
         TextView tvRankTitle = new TextView(this);
-        tvRankTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        tvRankTitle.setText("#" + rank + "  " + name);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        titleLp.setMarginStart((int) (10 * d));
+        titleLp.setMarginEnd((int) (8 * d));
+        tvRankTitle.setLayoutParams(titleLp);
+        tvRankTitle.setText(name);
         tvRankTitle.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
         tvRankTitle.setTextSize(15f);
         tvRankTitle.setTypeface(null, Typeface.BOLD);
@@ -398,13 +406,28 @@ public class SmartRecommendationActivity extends AppCompatActivity {
         TextView tvScore = new TextView(this);
         tvScore.setText(String.format(Locale.US, "%.0f%% Cocok", score));
         tvScore.setTextColor(ContextCompat.getColor(this, score >= 75 ? R.color.status_tersedia : R.color.primary));
-        tvScore.setTextSize(13f);
+        tvScore.setTextSize(12f);
         tvScore.setTypeface(null, Typeface.BOLD);
-        tvScore.setBackgroundResource(R.drawable.bg_pill_tersedia);
-        tvScore.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+        tvScore.setBackgroundResource(score >= 75 ? R.drawable.bg_badge_tersedia : R.drawable.bg_badge_maroon_soft);
+        tvScore.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
         header.addView(tvRankTitle);
         header.addView(tvScore);
         root.addView(header);
+
+        // Score visual progress bar
+        android.widget.ProgressBar scoreBar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (6 * d));
+        barLp.topMargin = (int) (10 * d);
+        scoreBar.setLayoutParams(barLp);
+        scoreBar.setMax(100);
+        scoreBar.setProgress((int) Math.max(0, Math.min(100, Math.round(score))));
+        scoreBar.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(this, score >= 75 ? R.color.status_tersedia : R.color.primary)));
+        scoreBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.surface_variant)));
+        root.addView(scoreBar);
 
         TextView tvPrice = new TextView(this);
         String meta = FormatUtil.formatRupiah(Math.round(price)) + " / bln  •  " + gender;
@@ -415,7 +438,7 @@ public class SmartRecommendationActivity extends AppCompatActivity {
         tvPrice.setTextColor(ContextCompat.getColor(this, R.color.primary));
         tvPrice.setTextSize(13f);
         tvPrice.setTypeface(null, Typeface.BOLD);
-        tvPrice.setPadding(0, (int) (6 * d), 0, 0);
+        tvPrice.setPadding(0, (int) (10 * d), 0, 0);
         root.addView(tvPrice);
 
         TextView tvAddr = new TextView(this);
@@ -434,21 +457,41 @@ public class SmartRecommendationActivity extends AppCompatActivity {
             }
             if (sb.length() > 0) {
                 TextView tvReasons = new TextView(this);
-                tvReasons.setText("Alasan: " + sb);
+                tvReasons.setText(sb.toString());
                 tvReasons.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
                 tvReasons.setTextSize(12f);
-                tvReasons.setPadding(0, (int) (6 * d), 0, 0);
+                tvReasons.setBackgroundResource(R.drawable.bg_kpi_tile);
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                rLp.topMargin = (int) (10 * d);
+                tvReasons.setLayoutParams(rLp);
+                tvReasons.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
                 root.addView(tvReasons);
             }
         }
 
-        card.setOnClickListener(v -> {
+        MaterialButton btnOpen = new MaterialButton(this, null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (42 * d));
+        btnLp.topMargin = (int) (12 * d);
+        btnOpen.setLayoutParams(btnLp);
+        btnOpen.setText("Lihat Detail Kost");
+        btnOpen.setAllCaps(false);
+        btnOpen.setTextSize(12f);
+        btnOpen.setCornerRadius((int) (12 * d));
+        btnOpen.setTextColor(ContextCompat.getColor(this, R.color.primary));
+        btnOpen.setStrokeColorResource(R.color.border_input);
+        View.OnClickListener openClick = v -> {
             if (!kostId.isEmpty()) {
                 Intent i = new Intent(SmartRecommendationActivity.this, DetailKostActivity.class);
                 i.putExtra("kost_id", kostId);
                 startActivity(i);
             }
-        });
+        };
+        btnOpen.setOnClickListener(openClick);
+        card.setOnClickListener(openClick);
+        root.addView(btnOpen);
         card.addView(root);
         return card;
     }

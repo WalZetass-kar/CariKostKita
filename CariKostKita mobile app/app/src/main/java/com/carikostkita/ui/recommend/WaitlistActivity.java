@@ -54,13 +54,9 @@ public class WaitlistActivity extends AppCompatActivity {
 
         kostService = SupabaseClient.getInstance().createKostService();
 
-        Toolbar toolbar = findViewById(R.id.toolbar_waitlist);
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("Daftar Waitlist Saya");
-        }
-        toolbar.setNavigationOnClickListener(v -> finish());
+        findViewById(R.id.btn_waitlist_back).setOnClickListener(v -> finish());
+        findViewById(R.id.btn_waitlist_find_rec).setOnClickListener(v ->
+                startActivity(new Intent(this, SmartRecommendationActivity.class)));
 
         swipeRefresh = findViewById(R.id.swipe_waitlist);
         pbLoading = findViewById(R.id.pb_waitlist);
@@ -175,15 +171,20 @@ public class WaitlistActivity extends AppCompatActivity {
         }
 
         TextView tvStatus = new TextView(this);
-        String statusLabel = "ACTIVE".equals(status) ? "Status: Menunggu Kamar Tersedia"
-                : "NOTIFIED".equals(status) ? "Status: Kamar Sudah Tersedia!"
-                : "Status: " + status;
+        String statusLabel = "ACTIVE".equals(status) ? "Menunggu Kamar Tersedia"
+                : "NOTIFIED".equals(status) ? "Kamar Sudah Tersedia!"
+                : status;
         tvStatus.setText(statusLabel);
         tvStatus.setTextColor(ContextCompat.getColor(this,
-                "NOTIFIED".equals(status) ? R.color.status_tersedia : R.color.primary));
-        tvStatus.setTextSize(12f);
+                "NOTIFIED".equals(status) ? R.color.status_tersedia : R.color.accent_gold_ink));
+        tvStatus.setTextSize(11f);
         tvStatus.setTypeface(null, Typeface.BOLD);
-        tvStatus.setPadding(0, (int) (6 * d), 0, 0);
+        tvStatus.setBackgroundResource("NOTIFIED".equals(status) ? R.drawable.bg_badge_tersedia : R.drawable.bg_badge_gold);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        stLp.topMargin = (int) (8 * d);
+        tvStatus.setLayoutParams(stLp);
+        tvStatus.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
         root.addView(tvStatus);
 
         if (!note.isEmpty()) {

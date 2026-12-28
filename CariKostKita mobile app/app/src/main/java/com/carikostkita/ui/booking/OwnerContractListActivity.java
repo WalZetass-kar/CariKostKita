@@ -50,13 +50,7 @@ public class OwnerContractListActivity extends AppCompatActivity {
 
         contractService = SupabaseClient.getInstance().createContractService();
 
-        Toolbar toolbar = findViewById(R.id.toolbar_owner_contracts);
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("Kontrak Sewa (E-Contract)");
-        }
-        toolbar.setNavigationOnClickListener(v -> finish());
+        findViewById(R.id.btn_owner_contracts_back).setOnClickListener(v -> finish());
 
         swipeRefresh = findViewById(R.id.swipe_owner_contracts);
         pbLoading = findViewById(R.id.pb_owner_contracts);

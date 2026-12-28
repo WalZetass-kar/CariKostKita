@@ -60,6 +60,10 @@ public class OwnerLedgerActivity extends AppCompatActivity {
     private ProgressBar pbLoading;
     private TextView tvNetProfit;
     private TextView tvMetrics;
+    private TextView tvKpiIncome;
+    private TextView tvKpiArrears;
+    private TextView tvKpiExpenses;
+    private TextView tvKpiOccupancy;
     private LinearLayout containerProperties;
     private LinearLayout containerExpenses;
 
@@ -79,18 +83,16 @@ public class OwnerLedgerActivity extends AppCompatActivity {
 
         statsService = SupabaseClient.getInstance().createOwnerStatsService();
 
-        Toolbar toolbar = findViewById(R.id.toolbar_owner_ledger);
-        setSupportActionBar(toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("Pembukuan & Laporan");
-        }
-        toolbar.setNavigationOnClickListener(v -> finish());
+        findViewById(R.id.btn_owner_ledger_back).setOnClickListener(v -> finish());
 
         swipeRefresh = findViewById(R.id.swipe_owner_ledger);
         pbLoading = findViewById(R.id.pb_owner_ledger);
         tvNetProfit = findViewById(R.id.tv_ledger_net_profit);
         tvMetrics = findViewById(R.id.tv_ledger_metrics);
+        tvKpiIncome = findViewById(R.id.tv_kpi_income);
+        tvKpiArrears = findViewById(R.id.tv_kpi_arrears);
+        tvKpiExpenses = findViewById(R.id.tv_kpi_expenses);
+        tvKpiOccupancy = findViewById(R.id.tv_kpi_occupancy);
         containerProperties = findViewById(R.id.container_ledger_properties);
         containerExpenses = findViewById(R.id.container_ledger_expenses);
 
@@ -164,12 +166,12 @@ public class OwnerLedgerActivity extends AppCompatActivity {
         long occupied = getLong(d, "occupied_rooms", 0);
         long totalRooms = getLong(d, "total_rooms", 0);
 
-        tvNetProfit.setText("Laba Bersih: " + FormatUtil.formatRupiah(Math.round(net)));
-        tvMetrics.setText(
-                "Pemasukan Lunas: " + FormatUtil.formatRupiah(Math.round(income)) + "\n"
-                        + "Tunggakan Aktif: " + FormatUtil.formatRupiah(Math.round(arrears)) + "\n"
-                        + "Total Pengeluaran: " + FormatUtil.formatRupiah(Math.round(expenses)) + "\n"
-                        + String.format(Locale.US, "Okupansi Kamar: %d/%d (%.1f%%)", occupied, totalRooms, occ));
+        tvNetProfit.setText(FormatUtil.formatRupiah(Math.round(net)));
+        tvMetrics.setText(String.format(Locale.US, "Kamar terisi %d dari %d unit (%.1f%%)", occupied, totalRooms, occ));
+        if (tvKpiIncome != null) tvKpiIncome.setText(FormatUtil.formatRupiah(Math.round(income)));
+        if (tvKpiArrears != null) tvKpiArrears.setText(FormatUtil.formatRupiah(Math.round(arrears)));
+        if (tvKpiExpenses != null) tvKpiExpenses.setText(FormatUtil.formatRupiah(Math.round(expenses)));
+        if (tvKpiOccupancy != null) tvKpiOccupancy.setText(String.format(Locale.US, "%d/%d (%.0f%%)", occupied, totalRooms, occ));
 
         containerProperties.removeAllViews();
         if (d.has("per_kost_breakdown") && d.get("per_kost_breakdown").isJsonArray()) {

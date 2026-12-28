@@ -8,15 +8,16 @@
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface"
+        android:background="@color/primary"
         app:elevation="0dp">
 
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar_contract_detail"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
+            app:navigationIconTint="@color/white"
             app:title="E-Contract Sewa Kost"
-            app:titleTextColor="@color/text_primary" />
+            app:titleTextColor="@color/white" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -97,9 +98,10 @@
                                 android:id="@+id/tv_contract_due_banner"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:background="@color/primary_soft"
-                                android:padding="10dp"
+                                android:layout_marginTop="10dp"
+                                android:background="@drawable/bg_badge_maroon_soft"
+                                android:paddingHorizontal="14dp"
+                                android:paddingVertical="10dp"
                                 android:textColor="@color/primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -229,10 +231,10 @@
 
                             <FrameLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="150dp"
+                                android:layout_height="156dp"
                                 android:layout_marginTop="10dp"
-                                android:background="@color/border"
-                                android:padding="1dp">
+                                android:background="@drawable/bg_input_field"
+                                android:padding="4dp">
 
                                 <com.carikostkita.ui.widget.SignaturePadView
                                     android:id="@+id/signature_pad"
@@ -243,11 +245,14 @@
                             <EditText
                                 android:id="@+id/et_typed_signer_name"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="12dp"
+                                android:background="@drawable/bg_input_field"
                                 android:hint="Nama lengkap penandatangan (opsional)"
                                 android:inputType="textPersonName"
-                                android:minHeight="44dp"
+                                android:paddingHorizontal="12dp"
+                                android:textColor="@color/text_primary"
+                                android:textColorHint="@color/text_muted"
                                 android:textSize="13sp" />
 
                             <CheckBox

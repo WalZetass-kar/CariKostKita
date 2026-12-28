@@ -6,13 +6,51 @@
     android:background="@color/background"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar_smart_rec"
+    <!-- Web-Style Deep Maroon Header -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary"
-        app:navigationIconTint="@color/on_primary"
-        app:titleTextColor="@color/on_primary" />
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_header_curved"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="22dp">
+
+        <ImageButton
+            android:id="@+id/btn_smart_rec_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_header_action_circle"
+            android:contentDescription="Kembali"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/white" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Rekomendasi Kost Cerdas"
+                android:textColor="@color/white"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Peringkat skor kecocokan harga, jarak kampus &amp; fasilitas"
+                android:textColor="@color/accent_gold"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_smart_rec"
@@ -34,7 +72,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:cardBackgroundColor="@color/surface"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeColor="@color/border"
                     app:strokeWidth="1dp">
@@ -43,43 +81,50 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:padding="18dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Atur Preferensi &amp; Bobot Pencocokan"
+                            android:text="Preferensi &amp; Bobot Pencocokan"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Sistem menghitung skor kecocokan 0-100% berbasis jarak kampus, harga, fasilitas, dan rating."
+                            android:text="Atur prioritasmu agar sistem memeringkat kost paling sesuai dengan kebutuhan kuliahmu."
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="14dp"
                             android:text="Kampus Target Pekanbaru"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <Spinner
-                            android:id="@+id/sp_rec_campus"
+                        <FrameLayout
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginTop="4dp" />
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_input_field"
+                            android:paddingHorizontal="8dp">
+
+                            <Spinner
+                                android:id="@+id/sp_rec_campus"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="12dp"
                             android:orientation="horizontal">
 
                             <LinearLayout
@@ -97,11 +142,18 @@
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
 
-                                <Spinner
-                                    android:id="@+id/sp_rec_gender"
+                                <FrameLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="44dp"
-                                    android:layout_marginTop="4dp" />
+                                    android:layout_height="46dp"
+                                    android:layout_marginTop="6dp"
+                                    android:background="@drawable/bg_input_field"
+                                    android:paddingHorizontal="8dp">
+
+                                    <Spinner
+                                        android:id="@+id/sp_rec_gender"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent" />
+                                </FrameLayout>
                             </LinearLayout>
 
                             <LinearLayout
@@ -121,122 +173,149 @@
                                 <EditText
                                     android:id="@+id/et_rec_budget"
                                     android:layout_width="match_parent"
-                                    android:layout_height="44dp"
-                                    android:layout_marginTop="4dp"
+                                    android:layout_height="46dp"
+                                    android:layout_marginTop="6dp"
+                                    android:background="@drawable/bg_input_field"
                                     android:hint="Mis. 1000000"
                                     android:inputType="number"
+                                    android:paddingHorizontal="12dp"
+                                    android:textColor="@color/text_primary"
+                                    android:textColorHint="@color/text_muted"
                                     android:textSize="13sp" />
                             </LinearLayout>
                         </LinearLayout>
 
-                        <EditText
-                            android:id="@+id/et_rec_facilities"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:hint="Fasilitas wajib (pisah koma, mis. WiFi, AC, Parkir)"
-                            android:inputType="text"
-                            android:textSize="13sp" />
-
                         <TextView
-                            android:id="@+id/tv_weight_price"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="Bobot Harga: 35"
-                            android:textColor="@color/text_primary"
+                            android:text="Fasilitas Wajib (Opsional)"
+                            android:textColor="@color/text_secondary"
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <SeekBar
-                            android:id="@+id/sb_weight_price"
+                        <EditText
+                            android:id="@+id/et_rec_facilities"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:max="100"
-                            android:progress="35" />
-
-                        <TextView
-                            android:id="@+id/tv_weight_distance"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="46dp"
                             android:layout_marginTop="6dp"
-                            android:text="Bobot Jarak Kampus: 30"
+                            android:background="@drawable/bg_input_field"
+                            android:hint="Pisah koma, mis. WiFi, AC, Parkir"
+                            android:inputType="text"
+                            android:paddingHorizontal="12dp"
                             android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:textColorHint="@color/text_muted"
+                            android:textSize="13sp" />
 
-                        <SeekBar
-                            android:id="@+id/sb_weight_distance"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:max="100"
-                            android:progress="30" />
-
-                        <TextView
-                            android:id="@+id/tv_weight_facilities"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Bobot Fasilitas: 20"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <SeekBar
-                            android:id="@+id/sb_weight_facilities"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:max="100"
-                            android:progress="20" />
-
-                        <TextView
-                            android:id="@+id/tv_weight_rating"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Bobot Rating: 15"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <SeekBar
-                            android:id="@+id/sb_weight_rating"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:max="100"
-                            android:progress="15" />
-
+                        <!-- Weight Sliders Surface -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="14dp"
+                            android:background="@drawable/bg_kpi_tile"
+                            android:orientation="vertical"
+                            android:padding="12dp">
+
+                            <TextView
+                                android:id="@+id/tv_weight_price"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Bobot Harga: 35"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/sb_weight_price"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="35"
+                                android:progressTint="@color/primary"
+                                android:thumbTint="@color/primary" />
+
+                            <TextView
+                                android:id="@+id/tv_weight_distance"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Bobot Jarak Kampus: 30"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/sb_weight_distance"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="30"
+                                android:progressTint="@color/primary"
+                                android:thumbTint="@color/primary" />
+
+                            <TextView
+                                android:id="@+id/tv_weight_facilities"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Bobot Fasilitas: 20"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/sb_weight_facilities"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="20"
+                                android:progressTint="@color/primary"
+                                android:thumbTint="@color/primary" />
+
+                            <TextView
+                                android:id="@+id/tv_weight_rating"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Bobot Rating: 15"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/sb_weight_rating"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="15"
+                                android:progressTint="@color/primary"
+                                android:thumbTint="@color/primary" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_rec_save_pref"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/Button.CariKost.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="46dp"
                                 android:layout_marginEnd="8dp"
                                 android:layout_weight="1"
-                                android:text="Simpan Pref"
-                                android:textAllCaps="false"
-                                android:textColor="@color/primary"
-                                android:textSize="12sp"
-                                app:cornerRadius="12dp"
-                                app:strokeColor="@color/primary" />
+                                android:text="Simpan"
+                                android:textSize="13sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_rec_calculate"
+                                style="@style/Button.CariKost.Primary"
                                 android:layout_width="0dp"
                                 android:layout_height="46dp"
-                                android:layout_weight="1.3"
-                                android:backgroundTint="@color/primary"
+                                android:layout_weight="1.4"
                                 android:text="Hitung Rekomendasi"
-                                android:textAllCaps="false"
-                                android:textColor="@color/on_primary"
-                                android:textSize="12sp"
-                                app:cornerRadius="12dp" />
+                                android:textSize="13sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -254,9 +333,9 @@
                     android:id="@+id/tv_smart_rec_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp"
+                    android:layout_marginTop="16dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <LinearLayout

@@ -6,13 +6,51 @@
     android:background="@color/background"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar_owner_contracts"
+    <!-- Web-Style Deep Maroon Header -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary"
-        app:navigationIconTint="@color/on_primary"
-        app:titleTextColor="@color/on_primary" />
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_header_curved"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="22dp">
+
+        <ImageButton
+            android:id="@+id/btn_owner_contracts_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_header_action_circle"
+            android:contentDescription="Kembali"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/white" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Kontrak Sewa (E-Contract)"
+                android:textColor="@color/white"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Draf digital, tanda tangan penghuni &amp; pengingat H-7/H-3"
+                android:textColor="@color/accent_gold"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_owner_contracts"
@@ -37,29 +75,22 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_owner_contracts_from_booking"
+                        style="@style/Button.CariKost.Primary"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/primary"
                         android:text="+ Buat dari Booking"
-                        android:textAllCaps="false"
-                        android:textColor="@color/on_primary"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp" />
+                        android:textSize="12sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_owner_contracts_reminders"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Button.CariKost.Outlined"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
-                        android:text="Kirim Pengingat H-7"
-                        android:textAllCaps="false"
-                        android:textColor="@color/primary"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/primary" />
+                        android:text="Pengingat H-7/H-3"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <ProgressBar
@@ -75,6 +106,10 @@
                     android:id="@+id/tv_owner_contracts_empty"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_kpi_tile"
+                    android:drawableTop="@drawable/il_empty_kost"
+                    android:drawablePadding="12dp"
                     android:gravity="center"
                     android:padding="28dp"
                     android:text="Belum ada E-Contract yang diterbitkan. Ketuk '+ Buat dari Booking' untuk menerbitkan kontrak dari booking yang disetujui."
