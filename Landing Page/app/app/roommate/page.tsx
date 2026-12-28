@@ -16,7 +16,7 @@ import { bffFetch, ApiClientError } from '@/lib/bff-client';
 import { formatRupiah } from '@/lib/slug';
 import { CardSkeleton, EmptyState } from '@/components/ui/Primitives';
 import { Modal } from '@/components/ui/Modal';
-import type { RoommatePost } from '@/lib/types';
+import type { RoommateGroup, RoommatePost } from '@/lib/types';
 
 const CAMPUS_CHIPS = [
   { key: '', label: 'Semua Kampus' },
@@ -62,6 +62,18 @@ export default function SeekerRoommatePage() {
   const [description, setDescription] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [sleepSchedule, setSleepSchedule] = useState('FLEXIBLE');
+  const [cleanlinessLevel, setCleanlinessLevel] = useState('3');
+  const [smokingPreference, setSmokingPreference] = useState('NO_SMOKING');
+  const [guestPreference, setGuestPreference] = useState('WITH_NOTICE');
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [groupName, setGroupName] = useState('');
+  const [groupArea, setGroupArea] = useState('');
+  const [groupRent, setGroupRent] = useState('1000000');
+  const [groupCapacity, setGroupCapacity] = useState('2');
+  const [myGroups, setMyGroups] = useState<RoommateGroup[]>([]);
+  const [compatibility, setCompatibility] = useState<Record<string, number | null>>({});
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(searchQ.trim()), 250);
@@ -95,6 +107,18 @@ export default function SeekerRoommatePage() {
   useEffect(() => {
     void loadRoommates();
   }, [loadRoommates]);
+
+  const loadMyGroups = useCallback(async () => {
+    if (!user) return;
+    try {
+      const json = await bffFetch<{ data?: RoommateGroup[] }>('/api/bff/api/v1/roommates/groups/mine');
+      setMyGroups(Array.isArray(json.data) ? json.data : []);
+    } catch {
+      setMyGroups([]);
+    }
+  }, [user]);
+
+  useEffect(() => { void loadMyGroups(); }, [loadMyGroups]);
 
   const openCreateModal = () => {
     setName((prev) => prev || user?.nama || '');
@@ -144,6 +168,10 @@ export default function SeekerRoommatePage() {
           room_type: roomType.trim() || null,
           description: description.trim(),
           contact_whatsapp: whatsapp.trim(),
+          sleep_schedule: sleepSchedule,
+          cleanliness_level: Number(cleanlinessLevel),
+          smoking_preference: smokingPreference,
+          guest_preference: guestPreference,
         }),
       });
       toast({ title: 'Iklan teman sekamar berhasil diterbitkan!', kind: 'success' });
@@ -160,6 +188,35 @@ export default function SeekerRoommatePage() {
       toast({ title: msg, kind: 'error' });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const createGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await bffFetch('/api/bff/api/v1/roommates/groups', { method: 'POST', body: JSON.stringify({
+        name: groupName.trim(), target_area: groupArea.trim() || null,
+        monthly_rent_estimate: Number(groupRent), max_members: Number(groupCapacity),
+      }) });
+      toast({ title: 'Grup patungan dibuat. Bagikan kode undangannya.', kind: 'success' });
+      setGroupName(''); setGroupArea(''); setGroupModalOpen(false); await loadMyGroups();
+    } catch (err) { toast({ title: err instanceof Error ? err.message : 'Grup gagal dibuat.', kind: 'error' }); }
+  };
+
+  const joinGroup = async () => {
+    try {
+      await bffFetch('/api/bff/api/v1/roommates/groups/join', { method: 'POST', body: JSON.stringify({ invite_code: joinCode.trim() }) });
+      toast({ title: 'Berhasil bergabung ke grup patungan.', kind: 'success' });
+      setJoinCode(''); await loadMyGroups();
+    } catch (err) { toast({ title: err instanceof Error ? err.message : 'Tidak dapat bergabung.', kind: 'error' }); }
+  };
+
+  const checkCompatibility = async (postId: string) => {
+    try {
+      const json = await bffFetch<{ data?: { score?: number | null } }>(`/api/bff/api/v1/roommates/matches/${postId}`);
+      setCompatibility((current) => ({ ...current, [postId]: json.data?.score ?? null }));
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : 'Skor belum tersedia.', kind: 'error' });
     }
   };
 
@@ -205,6 +262,14 @@ export default function SeekerRoommatePage() {
           </button>
         </div>
       </div>
+
+      <section className="rounded-2xl border border-[#E8E0D5] bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-base font-extrabold text-[#261B19]">Grup patungan saya</h2><p className="mt-1 text-xs text-[#6A5D5A]">Buat grup 2-6 orang dan bagi estimasi sewa secara otomatis.</p></div>
+          <button type="button" onClick={() => setGroupModalOpen(true)} className="min-h-[42px] rounded-xl bg-[#790F13] px-4 text-xs font-extrabold text-white hover:bg-[#5E0A0E] transition">Kelola grup</button>
+        </div>
+        {myGroups.length > 0 && <div className="mt-4 grid gap-3 sm:grid-cols-2">{myGroups.map((group) => <div key={group.id} className="rounded-xl bg-[#FCFAF5] border border-[#E8E0D5] p-3 text-sm"><p className="font-extrabold text-[#261B19]">{group.name} <span className="text-xs text-[#790F13]">{group.member_count}/{group.max_members}</span></p><p className="mt-1 text-xs text-[#6A5D5A]">Patungan {formatRupiah(group.estimated_share_per_member)} / orang | Kode: <span className="font-bold text-[#790F13]">{group.invite_code}</span></p></div>)}</div>}
+      </section>
 
       {/* Filter Bar */}
       <div className="rounded-2xl border border-[#E8E0D5] bg-white p-4 sm:p-5 space-y-4 shadow-sm">
@@ -381,15 +446,12 @@ export default function SeekerRoommatePage() {
                       <span className="text-xs font-semibold text-[#6A5D5A]"> / bln</span>
                     </p>
                   </div>
-                  <a
-                    href={buildWaUrl(post)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#15803D] px-4 text-xs font-extrabold text-white hover:bg-[#166534] transition"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    Hubungi
-                  </a>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => void checkCompatibility(post.id)} className="min-h-[44px] rounded-xl border border-[#790F13] px-3 text-xs font-extrabold text-[#790F13]">
+                      {Object.prototype.hasOwnProperty.call(compatibility, post.id) ? (compatibility[post.id] == null ? 'Lengkapi profil' : `${compatibility[post.id]}% cocok`) : 'Cek cocok'}
+                    </button>
+                    <a href={buildWaUrl(post)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#15803D] px-4 text-xs font-extrabold text-white hover:bg-[#166534] transition"><MessageCircle className="h-4 w-4" />Hubungi</a>
+                  </div>
                 </div>
               </article>
             );
@@ -436,6 +498,13 @@ export default function SeekerRoommatePage() {
                 className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm focus:border-[#790F13] focus:outline-none"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label htmlFor="rm-sleep" className="block text-xs font-bold text-[#5C4E4B] mb-1">Jam istirahat</label><select id="rm-sleep" value={sleepSchedule} onChange={(e) => setSleepSchedule(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm"><option value="EARLY">Lebih awal</option><option value="FLEXIBLE">Fleksibel</option><option value="NIGHT">Aktif malam</option></select></div>
+            <div><label htmlFor="rm-clean" className="block text-xs font-bold text-[#5C4E4B] mb-1">Standar kebersihan</label><select id="rm-clean" value={cleanlinessLevel} onChange={(e) => setCleanlinessLevel(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm"><option value="1">Santai</option><option value="3">Sedang</option><option value="5">Sangat rapi</option></select></div>
+            <div><label htmlFor="rm-smoke" className="block text-xs font-bold text-[#5C4E4B] mb-1">Preferensi merokok</label><select id="rm-smoke" value={smokingPreference} onChange={(e) => setSmokingPreference(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm"><option value="NO_SMOKING">Tidak merokok</option><option value="OUTDOOR_ONLY">Di luar kamar</option><option value="FLEXIBLE">Fleksibel</option></select></div>
+            <div><label htmlFor="rm-guest" className="block text-xs font-bold text-[#5C4E4B] mb-1">Aturan tamu</label><select id="rm-guest" value={guestPreference} onChange={(e) => setGuestPreference(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm"><option value="RARELY">Jarang bawa tamu</option><option value="WITH_NOTICE">Izin terlebih dahulu</option><option value="FLEXIBLE">Fleksibel</option></select></div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -570,6 +639,32 @@ export default function SeekerRoommatePage() {
             </button>
           </div>
         </form>
+      </Modal>
+      <Modal open={groupModalOpen} onClose={() => setGroupModalOpen(false)} title="Grup Patungan" maxWidthClass="max-w-md">
+        <form onSubmit={createGroup} className="space-y-3">
+          <div>
+            <label htmlFor="rm-group-name" className="block text-xs font-bold text-[#5C4E4B] mb-1">Nama grup</label>
+            <input id="rm-group-name" required minLength={2} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Mis. Patungan Kontrakan UNRI" className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="rm-group-area" className="block text-xs font-bold text-[#5C4E4B] mb-1">Target area (opsional)</label>
+            <input id="rm-group-area" value={groupArea} onChange={(e) => setGroupArea(e.target.value)} placeholder="Mis. Panam / HR Soebrantas" className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="rm-group-rent" className="block text-xs font-bold text-[#5C4E4B] mb-1">Estimasi sewa / bulan</label>
+              <input id="rm-group-rent" required type="number" min="0" value={groupRent} onChange={(e) => setGroupRent(e.target.value)} placeholder="1000000" className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="rm-group-cap" className="block text-xs font-bold text-[#5C4E4B] mb-1">Kapasitas anggota</label>
+              <select id="rm-group-cap" value={groupCapacity} onChange={(e) => setGroupCapacity(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm"><option value="2">2 anggota</option><option value="3">3 anggota</option><option value="4">4 anggota</option><option value="5">5 anggota</option><option value="6">6 anggota</option></select>
+            </div>
+          </div>
+          <button type="submit" className="min-h-[44px] w-full rounded-xl bg-[#790F13] text-xs font-extrabold text-white hover:bg-[#5E0A0E] transition">Buat grup</button>
+        </form>
+        <div className="my-4 border-t border-[#E8E0D5]" />
+        <label htmlFor="rm-join-code" className="block text-xs font-bold text-[#5C4E4B] mb-1">Gabung grup dengan kode undangan</label>
+        <div className="flex gap-2"><input id="rm-join-code" value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="Kode undangan" className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#D8CEBF] bg-[#FCFAF5] px-3 text-sm" /><button type="button" onClick={() => void joinGroup()} disabled={!joinCode.trim()} className="min-h-[44px] rounded-xl border border-[#790F13] px-4 text-xs font-extrabold text-[#790F13] disabled:opacity-50">Gabung</button></div>
       </Modal>
     </div>
   );

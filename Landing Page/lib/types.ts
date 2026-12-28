@@ -289,8 +289,25 @@ export interface RoommatePost {
   room_type?: string | null;
   description: string;
   contact_whatsapp: string;
+  sleep_schedule?: 'EARLY' | 'FLEXIBLE' | 'NIGHT' | null;
+  cleanliness_level?: number | null;
+  smoking_preference?: 'NO_SMOKING' | 'OUTDOOR_ONLY' | 'FLEXIBLE' | null;
+  guest_preference?: 'RARELY' | 'WITH_NOTICE' | 'FLEXIBLE' | null;
   is_available?: boolean;
   created_at?: string | null;
+}
+
+export interface RoommateGroup {
+  id: number;
+  name: string;
+  invite_code: string;
+  target_area?: string | null;
+  monthly_rent_estimate: number;
+  max_members: number;
+  member_count: number;
+  estimated_share_per_member: number;
+  status: 'OPEN' | 'FULL' | 'CLOSED';
+  my_role?: 'CAPTAIN' | 'MEMBER';
 }
 
 // Feature E (Iqbal): Utility Fee Components, Invoice Line Items & Living Cost Calculator

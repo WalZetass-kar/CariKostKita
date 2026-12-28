@@ -40,6 +40,18 @@ public class RoommatePost implements Serializable {
     @SerializedName("contact_whatsapp")
     private String contactWhatsapp;
 
+    @SerializedName("sleep_schedule")
+    private String sleepSchedule;
+
+    @SerializedName("cleanliness_level")
+    private Integer cleanlinessLevel;
+
+    @SerializedName("smoking_preference")
+    private String smokingPreference;
+
+    @SerializedName("guest_preference")
+    private String guestPreference;
+
     @SerializedName("is_available")
     private boolean isAvailable = true;
 
@@ -92,6 +104,18 @@ public class RoommatePost implements Serializable {
 
     public String getContactWhatsapp() { return contactWhatsapp != null ? contactWhatsapp : ""; }
     public void setContactWhatsapp(String contactWhatsapp) { this.contactWhatsapp = contactWhatsapp; }
+
+    public String getSleepSchedule() { return sleepSchedule; }
+    public void setSleepSchedule(String sleepSchedule) { this.sleepSchedule = sleepSchedule; }
+
+    public Integer getCleanlinessLevel() { return cleanlinessLevel; }
+    public void setCleanlinessLevel(Integer cleanlinessLevel) { this.cleanlinessLevel = cleanlinessLevel; }
+
+    public String getSmokingPreference() { return smokingPreference; }
+    public void setSmokingPreference(String smokingPreference) { this.smokingPreference = smokingPreference; }
+
+    public String getGuestPreference() { return guestPreference; }
+    public void setGuestPreference(String guestPreference) { this.guestPreference = guestPreference; }
 
     public boolean isAvailable() { return isAvailable; }
     public void setAvailable(boolean available) { isAvailable = available; }
